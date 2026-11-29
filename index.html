@@ -1420,7 +1420,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.39.6</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.39.7</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2022,6 +2022,7 @@ function applyTheme(raw) {
     <button class="btn btn-sm" style="justify-content:center;color:var(--text3)" onclick="printEstimateProposal()" title="Print or save the customer proposal for this estimate">🖨 Print Proposal</button>
     <button class="btn btn-sm" style="justify-content:center;color:var(--red);border-color:var(--red)" onclick="deleteCurrentEstimate()">🗑 Delete</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--blue);border-color:var(--blue)" onclick="duplicateEstimate()" title="Copy this estimate as a new one — gets next letter (A→B→C)">📋 Duplicate Estimate</button>
+    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openCIForm()">📋 CI Form</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openShare()">⋯ Share</button>
   </div>
@@ -2515,6 +2516,7 @@ function applyTheme(raw) {
         <div>
           <div class="fr" style="margin-bottom:10px">
             <input id="bomLabel" type="text" placeholder="Bill label, e.g. Smith vinyl fence" style="flex:1;min-width:200px" oninput="bomState.label=this.value;bomState.dirty=true">
+            <button class="btn btn-sm" id="bomBackBtn" style="display:none" onclick="bomBackToEstimate()" title="Return to the estimate you came from">&larr; Back to estimate</button>
             <span id="bomIdTag" class="vp-pill" style="margin-left:0"></span>
             <label class="vp-chk" title="Templates are listed separately. Clicking one starts a new bill from it and never changes the template."><input type="checkbox" id="bomIsTpl" onchange="bomTplChange(this.checked)"> Template</label>
           </div>
@@ -20829,6 +20831,7 @@ let vpShown = 200;
 let bomList = [], bomListLoaded = false;
 let bomSortState = {};   // vendor -> { key, dir }, only used to show the arrow on the last sort
 let bomDrag = null;
+let bomBackTo = '';   // v3.39.7 - the estimate the Bill of Materials screen was opened from
 let bomState = { bomId:'', label:'', notes:'', status:'Draft', jobId:'', estimateId:'', customerName:'', lines:[], dirty:false };
 
 function vpEsc(s) {
@@ -21417,6 +21420,7 @@ function bomRender() {
   vpEl('bomIsTpl').checked = isTpl;
   vpEl('bomIdTag').textContent = bomState.bomId ? bomState.bomId + (isTpl ? ' - template' : '') : 'New bill';
   vpEl('bomCopyBtn').style.display = bomState.bomId ? '' : 'none';
+  { const bb = vpEl('bomBackBtn'); if (bb) bb.style.display = (bomBackTo && bomState.estimateId === bomBackTo) ? '' : 'none'; }   // v3.39.7
   bomLinkRender();
   { const fb = vpEl('bomFormBtn'); if (fb) fb.style.display = (bomState.status === 'Template') ? 'none' : ''; }
   if (!bomState.lines.length) {
@@ -21596,9 +21600,44 @@ function bomLinkPickJob(id) {
   const j = bomJobOf(id); if (!j || bomState.status === 'Template') return;
   bomState.estimateId = j.id; bomState.jobId = String(j.jobNo || String(j.id).split('-')[0] || ''); bomState.customerName = j.custName || '';
   bomState.dirty = true;
+  // v3.39.7 - a blank label takes the customer name; a label you typed is never touched
+  if (!String(bomState.label || '').trim()) { bomState.label = j.custName || ''; const lb = vpEl('bomLabel'); if (lb) lb.value = bomState.label; }
   const s = vpEl('bomJobSearch'); if (s) s.value = '';
   const r = vpEl('bomJobResults'); if (r) r.style.display = 'none';
   bomLinkRender();
+}
+// v3.39.7 - open this estimate's bill of materials from the estimator screen.
+// No bill yet: a new, unsaved bill linked to the estimate and labeled with the customer's
+// name (the same name you get when you link on the Vendor Parts screen). It gets its
+// BOM-000N number from the server when you save it, so numbers never repeat.
+async function openBomForEstimate() {
+  if (typeof curIdx === 'undefined' || curIdx < 0 || !jobs[curIdx]) { showToast('Save the estimate first, then open its bill of materials.', 4500); return; }
+  const est = jobs[curIdx];
+  if (!settings.scriptUrl) { showToast('Not connected to the cloud (see the Setup tab).', 4500); return; }
+  bomBackTo = est.id;
+  // this estimate's bill is already open on the BOM screen: just show it
+  if (bomState.estimateId === est.id && bomState.status !== 'Template') { show('vparts'); vpSwitch('bom'); return; }
+  if (bomState.dirty && bomState.lines.length && !confirm('Discard the unsaved changes on the bill that is open on the Vendor Parts screen?')) { bomBackTo = ''; return; }
+  bomState.dirty = false;
+  show('vparts'); vpSwitch('bom');
+  if (!bomListLoaded) await bomLoadList();
+  if (!bomListLoaded) { showToast('Could not load your bills, so a new one was not started. Try again in a moment.', 5000); return; }
+  const mine = bomList.filter(b => b.status !== 'Template' && b.estimateId === est.id);   // newest first
+  if (mine.length) {
+    bomOpen(mine[0].bomId);
+    if (mine.length > 1) { bomJobFilter = est.id; bomRenderList(); showToast(mine.length + ' bills are linked to ' + bomEstTag(est.id, est.jobNo) + '. Showing the newest. The others are in the list on the right.', 6000); }
+    return;
+  }
+  bomState = { bomId:'', label: est.custName || '', notes:'', status:'Draft', jobId: String(est.jobNo || String(est.id).split('-')[0] || ''),
+               estimateId: est.id, customerName: est.custName || '', lines:[], dirty:false };
+  bomSortState = {};
+  bomRender();
+  showToast('New bill for ' + bomEstTag(est.id, est.jobNo) + ' ' + (est.custName || '') + '. Add parts, then Save Bill.', 5000);
+}
+function bomBackToEstimate() {
+  const i = jobs.findIndex(j => j.id === bomBackTo);
+  show('est');
+  if (i >= 0 && curIdx !== i) loadJobLocal(i);
 }
 function bomUnlink() { bomState.estimateId = ''; bomState.jobId = ''; bomState.customerName = ''; bomState.dirty = true; bomLinkRender(); }
 function bomLinkRender() {
