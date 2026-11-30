@@ -1420,7 +1420,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.40.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.40.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -8178,6 +8178,17 @@ function lookupZip(zip) {
   return null;
 }
 
+// v3.40.1 - remember a zip you just typed city and county for, right away, so the 'Zip not recognized'
+// banner stops showing. The server copy is written by saveJob and saveContact; this updates this device.
+function zipRemember(zip, city, county) {
+  const z = String(zip || '').trim(), c = String(city || '').trim(), k = String(county || '').trim();
+  if (z.length !== 5 || (!c && !k)) return;
+  const cur = zipLookupTable[z];
+  if (cur && (cur.city || cur.county)) return;
+  zipLookupTable[z] = { city: c, county: k };
+  try { localStorage.setItem('fp_zipLookup', JSON.stringify(zipLookupTable)); } catch (e) {}
+}
+
 // Zip → city/county for Add Contact modal
 function onContactZip(zip) {
   const cityEl   = document.getElementById('con_city');
@@ -9036,6 +9047,7 @@ async function _saveJobCore(isQueuedRerun) {
     // Fresh urls (just uploaded this session) take priority.
     // Fall back to existing saved urls so resaving never wipes the column.
     data.photoUrls = freshUrls.length > 0 ? freshUrls : existingUrls;
+    zipRemember(data.custZip, data.custCity || data.jobCity, data.custCounty);   // v3.40.1
     // Save to Sheets
     const res = await cloudCall({ action:'saveJob', data });
     if (res.success) {
@@ -9298,7 +9310,7 @@ function loadJobLocal(idx) {
   {
     const loadedZip = g('custZip', 'Zip');
     const banner = document.getElementById('cust_zip_unknown');
-    if (banner) banner.style.display = (loadedZip && loadedZip.length === 5 && !lookupZip(loadedZip)) ? '' : 'none';
+    if (banner) banner.style.display = (loadedZip && loadedZip.length === 5 && !lookupZip(loadedZip) && !(g('jobCity', 'Job City') && g('custCounty', 'County'))) ? '' : 'none';
   }
   setVal('jobType',     g('jobType',    'Job Type'));
   setVal('fenceType',   g('fenceType',  'Fence Type'));
@@ -13028,7 +13040,7 @@ function openEditContact(uid) {
   conPropsDraft = getContactProps(c).map(p => ({ ...p }));
   renderConProps();
   const banner = document.getElementById('con_zip_unknown');
-  if (banner) banner.style.display = (c.zip && c.zip.length === 5 && !lookupZip(c.zip)) ? '' : 'none';
+  if (banner) banner.style.display = (c.zip && c.zip.length === 5 && !lookupZip(c.zip) && !(c.city && c.county)) ? '' : 'none';
   document.getElementById('mContact').classList.remove('hidden');
 }
 
@@ -13082,6 +13094,7 @@ function saveContactForm() {
     contacts.push(updated);
   }
 
+  zipRemember(updated.zip, updated.city, updated.county);   // v3.40.1
   localStorage.setItem('fp_contacts', JSON.stringify(contacts));
   localStorage.setItem('fp_contacts_meta', JSON.stringify({
     lastUpdated: new Date().toISOString(),
