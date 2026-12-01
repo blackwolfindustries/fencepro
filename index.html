@@ -1420,7 +1420,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.40.1</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2023,6 +2023,7 @@ function applyTheme(raw) {
     <button class="btn btn-sm" style="justify-content:center;color:var(--red);border-color:var(--red)" onclick="deleteCurrentEstimate()">🗑 Delete</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--blue);border-color:var(--blue)" onclick="duplicateEstimate()" title="Copy this estimate as a new one — gets next letter (A→B→C)">📋 Duplicate Estimate</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
+    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openWorkOrder()" title="Make a work order for a subcontractor: job site, footage, gates, scope and notes, sent as a link">📝 Work Order</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openCIForm()">📋 CI Form</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openShare()">⋯ Share</button>
   </div>
@@ -5230,6 +5231,39 @@ function applyTheme(raw) {
       <button class="btn" onclick="bomEmailOpen()">Email Supplier</button>
       <button class="btn btn-primary" onclick="bomPrintForm()">Print / Save as PDF</button>
     </div>
+  </div>
+</div>
+<div class="moverlay hidden" id="mWorkOrder">
+  <div class="mbox" style="max-width:780px">
+    <div class="mtitle" id="woTitle">Work Order</div>
+    <div class="vp-hint" style="margin-bottom:10px">Job details come from the saved estimate. Save the estimate first if you changed the address, footage or gates. The work order never shows pricing.</div>
+    <div id="woLive" style="display:none"></div>
+    <div id="woLocked" style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;background:var(--surface2);font-size:13px;line-height:1.7"></div>
+    <div class="fg2" style="gap:10px">
+      <div class="f"><label>Subcontractor</label><input id="woSub" list="woSubList" autocomplete="off" placeholder="Pick from your list or type a name"><datalist id="woSubList"></datalist></div>
+      <div class="f"><label>Target date</label><input id="woTarget" type="date"></div>
+      <div class="f s2"><label id="woGateLabel">Gate details</label><input id="woGateNote" autocomplete="off" placeholder="e.g. 1 single, 1 double"></div>
+      <div class="f s2"><label>Scope of work (this copy goes to the sub, the estimate is not changed)</label><textarea id="woScope" rows="5" style="resize:vertical"></textarea></div>
+      <div class="f s2"><label>Job notes</label><textarea id="woNotes" rows="4" style="resize:vertical" placeholder="Access, dog in yard, gate code, where material is dropped, anything the crew needs to know"></textarea></div>
+      <div class="f s2" id="woChangeWrap" style="display:none"><label>What changed (optional, shows on the link as a revision note)</label><input id="woChange" autocomplete="off" placeholder="e.g. Gate moved to the left side"></div>
+    </div>
+    <div id="woErr" style="display:none;color:var(--red);font-weight:700;font-size:12px;margin-top:10px"></div>
+    <div class="mactions" style="flex-wrap:wrap">
+      <button class="btn" onclick="closeM('mWorkOrder')">Close</button>
+      <button class="btn" id="woBtnPreview" onclick="woPreview()">Preview</button>
+      <button class="btn" id="woBtnSave" onclick="woSave(false)">Save Draft</button>
+      <button class="btn btn-primary" id="woBtnPublish" onclick="woSave(true)">Publish</button>
+    </div>
+    <div id="woHist" style="margin-top:16px"></div>
+  </div>
+</div>
+<div class="moverlay hidden" id="mWoView">
+  <div class="mbox" style="max-width:760px;padding:14px">
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div class="mtitle" id="woViewTitle" style="margin:0;padding:0;border:0">Work order</div>
+      <span style="display:flex;gap:8px"><button class="btn" onclick="woViewPrint()">Print / Save as PDF</button><button class="btn btn-primary" onclick="closeM('mWoView')">Close</button></span>
+    </div>
+    <iframe id="woFrame" title="Work order" style="width:100%;height:68vh;border:1px solid var(--border);border-radius:8px;background:#fff"></iframe>
   </div>
 </div>
 <div class="moverlay hidden" id="mSubs">
@@ -22057,6 +22091,171 @@ async function bomDelete(id) {
     if (bomState.bomId === id) bomNew(true); else bomRenderList();
     showToast('Deleted ' + b.bomId);
   } catch (e) { showToast('Delete failed: ' + e.message, 5000); }
+}
+</script>
+<script>
+// ===== v3.41.0 - Subcontractor work orders =====
+// Needs Code19.gs (v2.21.0). One work order per estimate. Publishing freezes a revision; the link always shows the newest one.
+// Job details always come from the saved estimate on the server. Pricing is never sent to or shown on a work order.
+let woCtx = null, woEstId = '', woBusy = false;
+function woEl(id) { return document.getElementById(id); }
+function woEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function woErr(msg) { const e = woEl('woErr'); if (!e) return; e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
+function woWhen(iso) {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d.getTime()) ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+}
+async function woCloud(action, data) {
+  if (!settings.scriptUrl) throw new Error('Cloud is not connected. Connect it in the Setup tab first.');
+  const res = await cloudCall({ action: action, data: data || {} });
+  if (res && res.error) {
+    throw new Error(/^Unknown action/.test(res.error) ? 'The backend does not have work orders yet. Deploy Code19.gs (v2.21.0) first.' : res.error);
+  }
+  if (!res || !res.success) throw new Error('No usable answer from the backend. Check that Code19.gs (v2.21.0) is deployed.');
+  return res;
+}
+async function openWorkOrder() {
+  if (typeof curIdx === 'undefined' || curIdx < 0 || !jobs[curIdx]) { showToast('Save the estimate first, then open its work order.', 4500); return; }
+  if (!settings.scriptUrl) { showToast('Not connected to the cloud (see the Setup tab).', 4500); return; }
+  woEstId = jobs[curIdx].id;
+  try {
+    showToast('Loading work order...', 1500);
+    woCtx = await woCloud('getWorkOrderContext', { estimateId: woEstId });
+    woFill(true);
+    openM('mWorkOrder');
+  } catch (e) { showToast(e.message, 6000); }
+}
+function woRuleText(w) {
+  if (w.expiryRule === 'scheduled') return 'the job is scheduled, so it works until 10 days after the scheduled date';
+  if (w.expiryRule === 'issued') return 'no scheduled date yet, so it works for 20 days after it was first published';
+  if (w.expiryRule === 'extended') return 'extended by you';
+  return '';
+}
+function woNextRev() { const w = woCtx && woCtx.wo; return !w ? 1 : (w.draft ? w.draft.rev : (w.live ? w.live.rev + 1 : 1)); }
+function woFill(resetFields) {
+  const c = woCtx, w = c.wo, L = c.locked;
+  const nextRev = woNextRev();
+  woEl('woTitle').textContent = 'Work Order' + (w ? ' ' + w.woId : '') + ' · ' + (w && w.draft ? 'editing Rev ' + nextRev + ' (draft)' : (w && w.live ? 'new Rev ' + nextRev : 'Rev 1'));
+  // locked job details
+  const addr = [L.address1, L.address2].filter(Boolean).join(', ');
+  const line2 = [L.city, [L.state, L.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  woEl('woLocked').innerHTML =
+    '<div><b>Customer:</b> ' + woEsc(L.customerName || '(none)') + ' &nbsp;&middot;&nbsp; <b>Estimate:</b> ' + woEsc(L.estimateTag) + '</div>' +
+    (addr ? '<div><b>Job site:</b> ' + woEsc(addr) + ', ' + woEsc(line2) + '</div>' : '<div style="color:var(--red);font-weight:700">This estimate has no job address. Add it and save the estimate before publishing.</div>') +
+    '<div><b>Total footage:</b> ' + woEsc(L.totalLF) + ' LF &nbsp;&middot;&nbsp; <b>Gates:</b> ' + woEsc(L.gates) + ' &nbsp;&middot;&nbsp; <b>Demo:</b> ' + (Number(L.demoLF) > 0 ? woEsc(L.demoLF) + ' LF' : 'No demo') + '</div>';
+  woEl('woGateLabel').textContent = 'Gate details (the estimate has ' + L.gates + ' gate' + (Number(L.gates) === 1 ? '' : 's') + ')';
+  woEl('woSubList').innerHTML = loadSubs().filter(s => s.active !== false).map(s => '<option value="' + woEsc(s.name) + '"></option>').join('');
+  if (resetFields) {
+    const src = (w && w.draft) ? w.draft : (w && w.live) ? w.live : null;
+    woEl('woSub').value = src ? src.subName : '';
+    woEl('woTarget').value = (src && src.targetDate) || c.scheduledDate || '';
+    woEl('woGateNote').value = src ? src.gateNote : '';
+    woEl('woScope').value = src ? src.scopeText : (c.scopeDefault || '');
+    woEl('woNotes').value = src ? src.jobNotes : '';
+    woEl('woChange').value = '';
+  }
+  woEl('woChangeWrap').style.display = (w && w.live) ? '' : 'none';
+  woEl('woBtnPublish').textContent = (w && w.live) ? 'Publish Rev ' + nextRev : 'Publish';
+  woErr('');
+  woRenderLive(); woRenderHist();
+}
+function woRenderLive() {
+  const el = woEl('woLive'), w = woCtx && woCtx.wo;
+  if (!w || !w.live) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const expired = w.expiresAt && new Date(w.expiresAt).getTime() < Date.now();
+  el.style.display = '';
+  el.innerHTML = '<div style="border:1px solid ' + (expired ? 'var(--red)' : 'var(--green)') + ';border-radius:8px;padding:10px 12px;margin-bottom:12px">' +
+    '<div style="font-size:13px"><b>' + (expired ? 'Link expired' : 'Link is live') + '.</b> It shows Rev ' + w.live.rev + ', published ' + woEsc(woWhen(w.live.publishedAt)) + '.<br>' +
+    (expired ? 'It stopped working on ' : 'It works through ') + '<b>' + woEsc(w.expiresLabel) + '</b> (' + woEsc(woRuleText(w)) + ').</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+    '<button class="btn btn-primary" onclick="woCopyText()">Copy text message</button>' +
+    '<button class="btn" onclick="woCopyLink()">Copy link</button>' +
+    '<button class="btn" onclick="woOpenLink()">Open page</button></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px"><span style="font-size:12px;font-weight:700;color:var(--text3)">EXTEND THROUGH</span>' +
+    '<input type="date" id="woExtDate" style="width:160px"><button class="btn" onclick="woExtend()">Extend</button></div></div>';
+}
+function woRenderHist() {
+  const el = woEl('woHist'), w = woCtx && woCtx.wo;
+  if (!w || !w.revs.length) { el.innerHTML = ''; return; }
+  const liveRev = w.live ? w.live.rev : 0;
+  const rows = w.revs.slice().reverse().map(r => {
+    const st = r.status === 'Draft' ? 'Draft' : (r.rev === liveRev ? 'Live' : 'Older');
+    return '<tr><td>Rev ' + r.rev + '</td><td>' + st + '</td><td>' + woEsc(r.status === 'Draft' ? '' : woWhen(r.publishedAt)) + '</td><td>' + woEsc(r.subName) + '</td><td style="white-space:normal">' + woEsc(r.changeNote) + '</td><td>' +
+      (r.status === 'Published' ? '<button class="btn btn-ghost" onclick="woViewRev(' + r.rev + ')">View</button>' : '') + '</td></tr>';
+  }).join('');
+  el.innerHTML = '<div class="vp-hint" style="margin-bottom:6px"><b>History.</b> Every published revision is kept exactly as the link showed it.</div>' +
+    '<div style="overflow-x:auto"><table><thead><tr><th>Rev</th><th>Status</th><th>Published</th><th>Subcontractor</th><th>What changed</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function woFields() {
+  const name = woEl('woSub').value.trim();
+  const sub = loadSubs().find(s => String(s.name || '').trim().toLowerCase() === name.toLowerCase());
+  return { subId: sub ? sub.id : '', subName: name, targetDate: woEl('woTarget').value, gateNote: woEl('woGateNote').value,
+           scopeText: woEl('woScope').value, jobNotes: woEl('woNotes').value, changeNote: woEl('woChange').value };
+}
+function woSetBusy(b) { woBusy = b; ['woBtnPreview', 'woBtnSave', 'woBtnPublish'].forEach(id => { const e = woEl(id); if (e) e.disabled = b; }); }
+async function woSave(publish) {
+  if (woBusy) return;
+  const f = woFields();
+  if (publish) {
+    if (!f.subName) { woErr('Pick or type the subcontractor first.'); return; }
+    if (!f.scopeText.trim()) { woErr('Add the scope of work first.'); return; }
+    if (woCtx.wo && woCtx.wo.live && !confirm('Publish Rev ' + woNextRev() + '? The live link shows these changes right away.')) return;
+  }
+  woErr(''); woSetBusy(true);
+  try {
+    const res = await woCloud('saveWorkOrder', { estimateId: woEstId, publish: publish, fields: f });
+    woCtx = res; woFill(true);
+    showToast(publish ? 'Published Rev ' + res.wo.live.rev + '. Use Copy text message to send it.' : 'Draft saved.', 5000);
+  } catch (e) { woErr(e.message); } finally { woSetBusy(false); }
+}
+async function woPreview() {
+  if (woBusy) return;
+  woErr(''); woSetBusy(true);
+  try {
+    const res = await woCloud('previewWorkOrder', { estimateId: woEstId, fields: woFields() });
+    woShowHtml(res.html, 'Preview (not published)');
+  } catch (e) { woErr(e.message); } finally { woSetBusy(false); }
+}
+async function woViewRev(rev) {
+  const w = woCtx && woCtx.wo; if (!w) return;
+  try {
+    const res = await woCloud('getWorkOrderHtml', { woId: w.woId, rev: rev });
+    woShowHtml(res.html, w.woId + ' Rev ' + rev);
+  } catch (e) { showToast(e.message, 5000); }
+}
+function woShowHtml(html, title) {
+  woEl('woViewTitle').textContent = title;
+  woEl('woFrame').srcdoc = html;
+  openM('mWoView');
+}
+function woViewPrint() { try { const f = woEl('woFrame'); f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { showToast('Could not open the print window.', 4000); } }
+async function woCopy(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); showToast(okMsg, 4000); }
+  catch (e) {
+    let done = false;
+    try { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); done = document.execCommand('copy'); ta.remove(); } catch (e2) {}
+    showToast(done ? okMsg : 'Could not copy. Use Open page and copy the address bar.', 5000);
+  }
+}
+function woMsgText() {
+  const w = woCtx && woCtx.wo; if (!w || !w.live || !w.liveSnap) return '';
+  const s = w.liveSnap;
+  const a1 = [s.address1, s.address2].filter(Boolean).join(' ');
+  const line = [a1, s.city, [s.state, s.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return [(s.companyName || '') + ' ' + (Number(s.rev) > 1 ? 'REVISED ' : '') + 'work order ' + s.woId + ' (Rev ' + s.rev + ')', line, s.mapsUrl ? 'Map: ' + s.mapsUrl : '', 'Work order: ' + w.url].filter(Boolean).join('\n');
+}
+function woCopyText() { const t = woMsgText(); if (!t) { showToast('Publish the work order first.', 3500); return; } woCopy(t, 'Text message copied. Paste it into your message.'); }
+function woCopyLink() { const w = woCtx && woCtx.wo; if (!w) return; woCopy(w.url, 'Link copied.'); }
+function woOpenLink() { const w = woCtx && woCtx.wo; if (w) window.open(w.url, '_blank', 'noopener'); }
+async function woExtend() {
+  const w = woCtx && woCtx.wo, d = woEl('woExtDate') && woEl('woExtDate').value;
+  if (!w) return;
+  if (!d) { showToast('Pick the date the link should work through.', 3500); return; }
+  try {
+    const res = await woCloud('extendWorkOrder', { woId: w.woId, date: d });
+    woCtx = res; woRenderLive(); woRenderHist();
+    showToast('Link now works through ' + res.wo.expiresLabel + '.', 4500);
+  } catch (e) { showToast(e.message, 6000); }
 }
 </script>
 </body>
