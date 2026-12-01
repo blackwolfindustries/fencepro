@@ -1420,7 +1420,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.1</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.2</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -5324,6 +5324,7 @@ function applyTheme(raw) {
     </div>
     <div class="mactions" style="flex-wrap:wrap">
       <button class="btn btn-ghost" id="vp_toggle" style="margin-right:auto;display:none" onclick="vpToggleActive()">Deactivate</button>
+      <button class="btn" id="vp_copyBtn" style="display:none" onclick="vpCopyFromEdit()">Copy as New Part</button>
       <button class="btn" onclick="closeM('mVPart')">Cancel</button>
       <button class="btn" id="vp_addAnother" onclick="vpSave(true)">Save &amp; Add Another</button>
       <button class="btn btn-a" id="vp_saveBtn" onclick="vpSave(false)">Save Part</button>
@@ -20888,6 +20889,7 @@ function renderPerfTable(months, byMonth) {
 let vParts = [];
 let vpLoaded = false, vpLoading = false, vpLastLoad = 0;
 let vpEditId = '';
+let vpCopySrc = '';   // v3.41.2 - part number a new part was copied from (blank when not a copy)
 let vpAfterSaveToBom = false;   // v3.39.6 - set when Add Part was opened from the Bill of Materials search
 let vpShown = 200;
 let bomList = [], bomListLoaded = false;
@@ -21013,7 +21015,7 @@ function vpRender() {
       '<td class="vp-num">' + dim(p.fenceHeight) + '</td><td class="vp-num">' + dim(p.height) + '</td><td class="vp-num">' + dim(p.width) + '</td>' +
       '<td>' + vpEsc(p.unitStd) + (p.unitDivisor > 1 ? ' <span class="vp-pill" title="One pack holds this many units. Price is per pack.">pack of ' + vpEsc(p.unitDivisor) + '</span>' : '') + (p.roundingQty > 1 ? ' <span class="vp-pill" title="Sold in multiples of this">x' + vpEsc(p.roundingQty) + '</span>' : '') + '</td>' +
       '<td class="vp-price">' + vpMoney(p.price) + '</td>' +
-      '<td><button class="btn btn-sm" onclick="vpOpenEdit(\'' + vpEsc(p.partId) + '\')">Edit</button> ' +
+      '<td><button class="btn btn-sm" onclick="vpOpenEdit(\'' + vpEsc(p.partId) + '\')">Edit</button> <button class="btn btn-sm" onclick="vpCopyPart(\'' + vpEsc(p.partId) + '\')">Copy</button> ' +
       (p.active ? '<button class="btn btn-g btn-sm" onclick="vpToBom(\'' + vpEsc(p.partId) + '\')">+ Bill</button>' : '') + '</td></tr>';
   }).join('');
   vpEl('vpMore').innerHTML = list.length > vpShown
@@ -21044,8 +21046,9 @@ function vpReadForm() {
 }
 
 function vpOpenAdd(prefill) {
-  vpEditId = ''; vpAfterSaveToBom = false; vpClearErr();
+  vpEditId = ''; vpCopySrc = ''; vpAfterSaveToBom = false; vpClearErr();
   vpEl('vpModalTitle').textContent = 'Add Part';
+  vpEl('vp_copyBtn').style.display = 'none';
   vpFillForm(prefill || null);
   vpEl('vp_toggle').style.display = 'none';
   vpEl('vp_addAnother').style.display = '';
@@ -21054,8 +21057,9 @@ function vpOpenAdd(prefill) {
 }
 function vpOpenEdit(id) {
   const p = vParts.find(x => x.partId === id); if (!p) return;
-  vpEditId = id; vpAfterSaveToBom = false; vpClearErr();
+  vpEditId = id; vpCopySrc = ''; vpAfterSaveToBom = false; vpClearErr();
   vpEl('vpModalTitle').textContent = 'Edit Part ' + p.partId;
+  vpEl('vp_copyBtn').style.display = '';
   vpFillForm(p);
   const t = vpEl('vp_toggle'); t.style.display = '';
   t.textContent = p.active ? 'Deactivate' : 'Restore';
@@ -21064,6 +21068,15 @@ function vpOpenEdit(id) {
   openM('mVPart');
 }
 
+// v3.41.2 - copy an existing part into a new one: everything carries over except the part number
+function vpCopyPart(id) {
+  const p = vParts.find(x => x.partId === id); if (!p) return;
+  vpOpenAdd(Object.assign({}, p, { partNumber: '' }));
+  vpCopySrc = p.partNumber;
+  vpEl('vpModalTitle').textContent = 'Add Part (copy of ' + p.partNumber + ')';
+  showToast('Copied ' + p.partNumber + '. Enter the new part number.', 3500);
+}
+function vpCopyFromEdit() { if (vpEditId) vpCopyPart(vpEditId); }
 function vpCheckDup() {
   const key = vpKey(vpEl('vp_pn').value);
   const msg = vpEl('vp_pn_msg');
@@ -21103,7 +21116,8 @@ async function vpSave(addAnother) {
     if (i >= 0) vParts[i] = res.part; else vParts.push(res.part);
     vpCache(); vpRefreshLists(); vpRender(); bomRender();
     if (addAnother && !vpEditId) {
-      const keep = { vendor:d.vendor, type:d.type, subType:d.subType, color:d.color, fenceHeight:d.fenceHeight, unitStd:d.unitStd, unitDivisor:d.unitDivisor, roundingQty:d.roundingQty };
+      const keep = vpCopySrc ? Object.assign({}, d, { partNumber: '' })
+                   : { vendor:d.vendor, type:d.type, subType:d.subType, color:d.color, fenceHeight:d.fenceHeight, unitStd:d.unitStd, unitDivisor:d.unitDivisor, roundingQty:d.roundingQty };
       vpFillForm(keep); vpEl('vp_pn').focus();
       showToast('Saved ' + res.part.partNumber + '. Ready for the next part.');
     } else {
