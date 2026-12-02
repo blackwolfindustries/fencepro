@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.4</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.5</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2045,6 +2045,7 @@ function applyTheme(raw) {
     <button class="btn btn-sm" style="justify-content:center;color:var(--text3)" onclick="printEstimateProposal()" title="Print or save the customer proposal for this estimate">🖨 Print Proposal</button>
     <button class="btn btn-sm" style="justify-content:center;color:var(--red);border-color:var(--red)" onclick="deleteCurrentEstimate()">🗑 Delete</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--blue);border-color:var(--blue)" onclick="duplicateEstimate()" title="Copy this estimate as a new one — gets next letter (A→B→C)">📋 Duplicate Estimate</button>
+    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--green);border-color:var(--green)" onclick="newEstimateLetter()" title="Start a blank estimate for this same customer and job — gets the next letter (A→B→C) when you save. Nothing is copied except the customer, address, company, channel and campaign.">➕ New Estimate Letter</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openWorkOrder()" title="Make a work order for a subcontractor: job site, footage, gates, scope and notes, sent as a link">📝 Work Order</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openCIForm()">📋 CI Form</button>
@@ -15739,6 +15740,40 @@ function duplicateEstimate() {
   document.getElementById('jobNo').value = '';
   updateBadge(); renderEstList();
   showToast('📋 Duplicated from ' + (original.id || 'estimate') + ' — modify and save');
+}
+
+// v3.41.5 - a blank estimate under the same job number. Carries only who and where
+// (customer, contact link, address, zip, city, county, company, channel, campaign). Pricing, scope, notes,
+// payments and files all start empty. The server gives it the next letter on save.
+function newEstimateLetter() {
+  if (curIdx < 0 || !jobs[curIdx]) { alert('Open an estimate for the customer first.'); return; }
+  const o = jobs[curIdx];
+  const prefix = (o.id || o.jobPrefix || '').split('-')[0] || '';
+  if (!prefix) { alert('Save this estimate first so it has a job number, then add a new letter.'); return; }
+  const now = new Date().toISOString();
+  const b = {
+    id: '', jobNo: '', jobId: prefix, jobPrefix: prefix, savedAt: now, createdAt: now,
+    custName: o.custName || '', custPhone: o.custPhone || '', custEmail: o.custEmail || '',
+    jobAddr: o.jobAddr || '', jobAddr2: o.jobAddr2 || '', jobCity: o.jobCity || '', jobState: o.jobState || 'NY',
+    custZip: o.custZip || '', custCounty: o.custCounty || '', contactUID: o.contactUID || '', company: o.company || activeCompany || 'BWI',
+    jobType: 'New', fenceType: '', material: '', payMethod: 'CC', supplier: 'WFL',
+    totalLF: 0, numGates: 0, markupPct: 40, propStatus: 'Draft',
+    matCost: 0, laborCost: 0, demoLF: 0, demoRate: o.demoRate || 0, concBags: 0, cartFee: 0, addOns: 0, discount: 0,
+    projDesc: '', lostReason: '', custChannel: o.custChannel || '', custCampaign: o.custCampaign || '', scopeNotes: '', internalNotes: '',
+    deliveryOverride: false, franchiseOn: true,
+    contractPrice: 0, contractPriceType: '', depositType: '50pct', depositRequired: 0, depositPaid: 0,
+    photos: [], photoUrls: [], docs: [], driveFolder: ''
+  };
+  jobs.unshift(b);
+  curIdx = 0;
+  persistJobs();
+  loadJobLocal(0);
+  document.getElementById('jobPrefix').value = prefix; assembleId();
+  document.getElementById('estId').textContent = prefix + ' — save to assign ID';
+  document.getElementById('idAssembled').textContent = '';
+  document.getElementById('jobNo').value = '';
+  updateBadge(); renderEstList();
+  showToast('➕ New blank estimate for job ' + prefix + ' (' + (b.custName || 'customer') + '). Fill it in and save to get the next letter.', 5000);
 }
 
 // ════════════════════════════════════════════════
