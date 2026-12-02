@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.5</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.6</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2046,7 +2046,7 @@ function applyTheme(raw) {
     <button class="btn btn-sm" style="justify-content:center;color:var(--red);border-color:var(--red)" onclick="deleteCurrentEstimate()">🗑 Delete</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--blue);border-color:var(--blue)" onclick="duplicateEstimate()" title="Copy this estimate as a new one — gets next letter (A→B→C)">📋 Duplicate Estimate</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--green);border-color:var(--green)" onclick="newEstimateLetter()" title="Start a blank estimate for this same customer and job — gets the next letter (A→B→C) when you save. Nothing is copied except the customer, address, company, channel and campaign.">➕ New Estimate Letter</button>
-    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
+    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" id="btnBomEst" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
     <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openWorkOrder()" title="Make a work order for a subcontractor: job site, footage, gates, scope and notes, sent as a link">📝 Work Order</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openCIForm()">📋 CI Form</button>
     <button class="btn btn-sm" style="justify-content:center" onclick="openShare()">⋯ Share</button>
@@ -2508,6 +2508,7 @@ function applyTheme(raw) {
       <button class="vp-tab active" id="vpTabCat" onclick="vpSwitch('cat')">Parts Catalog</button>
       <button class="vp-tab" id="vpTabBom" onclick="vpSwitch('bom')">Bill of Materials</button>
       <span class="vp-sync" id="vpSync"></span>
+      <button class="btn btn-sm" id="vpBackEst" style="display:none;margin-left:auto" onclick="bomBackToEstimate()" title="Go back to the estimate this bill is linked to">&larr; Back to estimate</button>
     </div>
 
     <!-- CATALOG -->
@@ -9171,7 +9172,26 @@ async function _saveJobCore(isQueuedRerun) {
 } // end _saveJobCore
 
 
+// v3.41.6 - which estimates have a bill of materials (needs the bill list, loaded quietly in the background)
+function bomBillsFor(estId) { return bomListLoaded ? bomList.filter(b => b.status !== 'Template' && b.estimateId === estId) : []; }
+function bomEnsureLoaded() {
+  if (bomListLoaded || bomLoadingQuiet || typeof settings === 'undefined' || !settings.scriptUrl) return;
+  bomLoadingQuiet = true;
+  bomLoadList(true).finally(() => { bomLoadingQuiet = false; });
+}
+function bomEstBtnRender() {
+  const btn = document.getElementById('btnBomEst'); if (!btn) return;
+  const id = (typeof curIdx !== 'undefined' && curIdx >= 0 && jobs[curIdx]) ? (jobs[curIdx].id || '') : '';
+  if (!id || !bomListLoaded) { btn.textContent = '📦 Bill of Materials'; return; }
+  const mine = bomBillsFor(id);
+  if (!mine.length) { btn.textContent = '📦 Start Bill of Materials'; btn.title = 'No bill of materials yet for this estimate. Click to start one.'; return; }
+  const b = mine[0];
+  btn.textContent = '📦 ' + b.bomId + ' · ' + b.lines.length + ' line' + (b.lines.length === 1 ? '' : 's') + (mine.length > 1 ? ' (+' + (mine.length - 1) + ' more)' : '');
+  btn.title = 'Open this estimate\'s bill of materials (' + mine.length + ' linked)';
+}
+function bomEstUiRender() { try { renderSiblingPills(); } catch (e) {} }
 function renderSiblingPills() {
+  bomEstBtnRender(); bomEnsureLoaded();
   const wrap  = document.getElementById('siblingPillsWrap');
   const pills = document.getElementById('siblingPills');
   if (!wrap || !pills) return;
@@ -9191,7 +9211,7 @@ function renderSiblingPills() {
 
   // Use estimate ID in onclick — look up fresh index at click time, not baked-in stale index
   pills.innerHTML = siblings.map(s =>
-    `<span class="sib-pill${s.id === activeId ? ' active' : ''}" onclick="switchToEstimate('${s.id}')" title="${s.id}">${s.letter}</span>`
+    `<span class="sib-pill${s.id === activeId ? ' active' : ''}" onclick="switchToEstimate('${s.id}')" title="${s.id}${bomBillsFor(s.id).length ? ' - has a bill of materials' : ''}">${s.letter}${bomBillsFor(s.id).length ? ' 📦' : ''}</span>`
   ).join('');
 }
 
@@ -20961,7 +20981,7 @@ let vpEditId = '';
 let vpCopySrc = '';   // v3.41.2 - part number a new part was copied from (blank when not a copy)
 let vpAfterSaveToBom = false;   // v3.39.6 - set when Add Part was opened from the Bill of Materials search
 let vpShown = 200;
-let bomList = [], bomListLoaded = false;
+let bomList = [], bomListLoaded = false, bomLoadingQuiet = false;
 let bomSortState = {};   // vendor -> { key, dir }, only used to show the arrow on the last sort
 let bomDrag = null;
 let bomBackTo = '';   // v3.39.7 - the estimate the Bill of Materials screen was opened from
@@ -21002,7 +21022,7 @@ function vpOnShow() {
   if (!vParts.length) {
     try { const c = JSON.parse(localStorage.getItem('fp_vparts_cache') || '[]'); if (Array.isArray(c)) vParts = c; } catch (e) {}
   }
-  vpRefreshLists(); vpRender(); bomRender();
+  vpRefreshLists(); vpRender(); bomRender(); vpBackEstRender();
   if (!vpLoaded || Date.now() - vpLastLoad > 120000) vpLoad();
 }
 
@@ -21030,6 +21050,7 @@ function vpSwitch(tab) {
   vpEl('vpTabCat').classList.toggle('active', tab === 'cat');
   vpEl('vpTabBom').classList.toggle('active', tab === 'bom');
   if (tab === 'bom') { bomLoadList(); bomRender(); }
+  vpBackEstRender();
 }
 
 function vpRefreshLists() {
@@ -21565,7 +21586,7 @@ function bomRender() {
   vpEl('bomIsTpl').checked = isTpl;
   vpEl('bomIdTag').textContent = bomState.bomId ? bomState.bomId + (isTpl ? ' - template' : '') : 'New bill';
   vpEl('bomCopyBtn').style.display = bomState.bomId ? '' : 'none';
-  { const bb = vpEl('bomBackBtn'); if (bb) bb.style.display = (bomBackTo && bomState.estimateId === bomBackTo) ? '' : 'none'; }   // v3.39.7
+  { const bb = vpEl('bomBackBtn'); if (bb) bb.style.display = 'none'; }   // v3.39.7
   bomLinkRender();
   { const fb = vpEl('bomFormBtn'); if (fb) fb.style.display = (bomState.status === 'Template') ? 'none' : ''; }
   if (!bomState.lines.length) {
@@ -21880,8 +21901,15 @@ async function openBomForEstimate() {
   bomRender();
   showToast('New bill for ' + bomEstTag(est.id, est.jobNo) + ' ' + (est.custName || '') + '. Add parts, then Save Bill.', 5000);
 }
+function vpBackEstRender() {
+  const b = vpEl('vpBackEst'); if (!b) return;
+  const id = bomState.status !== 'Template' ? (bomState.estimateId || '') : '';
+  const ok = id && bomJobOf(id);
+  b.style.display = ok ? '' : 'none';
+  if (ok) b.innerHTML = '&larr; Back to estimate ' + vpEsc(bomEstTag(id, bomState.jobId));
+}
 function bomBackToEstimate() {
-  const i = jobs.findIndex(j => j.id === bomBackTo);
+  const i = jobs.findIndex(j => j.id === (bomState.estimateId || bomBackTo));
   show('est');
   if (i >= 0 && curIdx !== i) loadJobLocal(i);
 }
@@ -21897,8 +21925,9 @@ function bomLinkRender() {
     chip.style.display = ''; pick.style.display = 'none';
     chip.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Linked job: <b>' + vpEsc(bomEstTag(bomState.estimateId, bomState.jobId)) + '</b> &middot; ' + vpEsc(name) +
       (addr ? ' <span class="vp-hint">' + vpEsc(addr) + '</span>' : '') + (j ? ' <span class="vp-pill">' + vpEsc(j.propStatus || 'Draft') + '</span>' : ' <span class="vp-warn">estimate not found in your list</span>') +
-      '</span><button class="btn btn-ghost" onclick="bomUnlink()">Unlink</button></div>';
+      '</span><span style="white-space:nowrap">' + (j ? '<button class="btn btn-ghost" onclick="bomBackToEstimate()">Open estimate</button>' : '') + '<button class="btn btn-ghost" onclick="bomUnlink()">Unlink</button></span></div>';
   } else { chip.style.display = 'none'; pick.style.display = ''; }
+  vpBackEstRender();
 }
 document.addEventListener('mousedown', function (e) {
   const r = document.getElementById('bomJobResults');
@@ -22124,16 +22153,17 @@ async function bomSave(asCopy) {
   } catch (e) { showToast('Save failed: ' + e.message, 6000); }
 }
 
-async function bomLoadList() {
+async function bomLoadList(quiet) {
   if (!settings.scriptUrl) { bomRenderList(); return; }
   try {
     const res = await vpCloud('getBOMs');
     if (!Array.isArray(res.boms)) throw new Error('Unexpected response. Is Code.gs v2.17.0 deployed?');
     bomList = res.boms.sort((a, c) => String(c.updatedAt).localeCompare(String(a.updatedAt)));
     bomListLoaded = true; bomRenderList();
-  } catch (e) { showToast('Bills: ' + e.message, 5000); }
+  } catch (e) { if (!quiet) showToast('Bills: ' + e.message, 5000); }
 }
 function bomRenderList() {
+  bomEstUiRender();
   const el = vpEl('bomList'); if (!el) return;
   const item = (b, tpl) =>
     '<div class="vp-bi' + (b.bomId === bomState.bomId ? ' cur' : '') + '" onclick="' + (tpl ? 'bomUseTemplate' : 'bomOpen') + '(\'' + vpEsc(b.bomId) + '\')">' +
