@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.41.6</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.42.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4411,7 +4411,7 @@ function applyTheme(raw) {
     <div id="fp_payment_history" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;margin-bottom:12px"></div>
     <div class="mactions">
       <button class="btn" onclick="closeM('mFinalPayment')">Cancel</button>
-      <button class="btn btn-a" onclick="confirmFinalPayment()">Save & Close Job</button>
+      <button class="btn btn-a" id="fp_saveBtn" onclick="confirmFinalPayment()">Save & Close Job</button>
     </div>
   </div>
 </div>
@@ -5271,6 +5271,7 @@ function applyTheme(raw) {
       <div class="f s2"><label id="woGateLabel">Gate details</label><input id="woGateNote" autocomplete="off" placeholder="e.g. 1 single, 1 double"></div>
       <div class="f s2"><label>Scope of work (this copy goes to the sub, the estimate is not changed)</label><textarea id="woScope" rows="5" style="resize:vertical"></textarea></div>
       <div class="f s2"><label>Job notes</label><textarea id="woNotes" rows="4" style="resize:vertical" placeholder="Access, dog in yard, gate code, where material is dropped, anything the crew needs to know"></textarea></div>
+      <div class="f s2" id="woMatWrap" style="display:none"><label style="display:flex;gap:8px;align-items:center;cursor:pointer;text-transform:none;letter-spacing:0"><input type="checkbox" id="woMat" style="width:auto"> <span id="woMatTxt"></span></label><div id="woMatNote" style="font-size:12px;margin-top:4px"></div></div>
       <div class="f s2" id="woChangeWrap" style="display:none"><label>What changed (optional, shows on the link as a revision note)</label><input id="woChange" autocomplete="off" placeholder="e.g. Gate moved to the left side"></div>
     </div>
     <div id="woErr" style="display:none;color:var(--red);font-weight:700;font-size:12px;margin-top:10px"></div>
@@ -10467,6 +10468,9 @@ async function cloudCall(payload) {
   const url = settings.scriptUrl;
   if (!url) throw new Error('No script URL configured');
 
+  // v3.42.1 - tell the server this app records money only through newPayment
+  if (payload && payload.action === 'updateStatus') payload = { ...payload, data: { ...payload.data, payV: 2 } };
+
   // Inject API key into every request
   const securePayload = { ...payload, key: settings.apiKey || '' };
 
@@ -14039,63 +14043,93 @@ async function openRecordDeposit() {
   openM('mDeposit');
 }
 
-function confirmRecordDeposit() {
+// v3.42.1 - send one payment and wait for the cloud to confirm it. A retry of the
+// same entry reuses its request id, so it can never be written twice.
+let _payPending = null, _payBusy = false;
+async function sendNewPayment(job, statusData, pay) {
+  if (!job.id) throw new Error('Save the estimate first.');
+  const sig = [job.id, pay.type, pay.amount, pay.method, pay.date, pay.ref].join('|');
+  if (!_payPending || _payPending.sig !== sig) _payPending = { sig, id: 'pay-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) };
+  const res = await cloudCall({ action: 'updateStatus', data: { ...statusData,
+    jobId: job.jobId || job.id.split('-')[0], estimateId: job.id,
+    newPayment: { ...pay, requestId: _payPending.id } } });
+  if (!res || res.error) throw new Error((res && res.error) || 'No answer from the cloud');
+  if (!res.payment || !res.payment.paymentId) throw new Error('The cloud did not confirm the payment. Check that Code24 is deployed.');
+  _payPending = null;
+  return res.payment;
+}
+function paymentFailedAlert(e) {
+  alert('The payment was NOT confirmed as saved.\n\n' + (e && e.message ? e.message : e) +
+        '\n\nLeave this window as it is and press Save again. It will not be recorded twice.');
+}
+
+async function confirmRecordDeposit() {
+  if (_payBusy) return;
   const amount = parseFloat(document.getElementById('dep_amount').value) || 0;
   const method = document.getElementById('dep_method').value;
   const date   = document.getElementById('dep_date').value;
   const ref    = document.getElementById('dep_ref').value.trim();
   if (amount <= 0) { alert('Please enter the deposit amount'); return; }
 
-  if (curIdx >= 0) {
-    const prev = jobs[curIdx].depositPaid || 0;
-    jobs[curIdx].depositPaid       = Math.round((prev + amount) * 100) / 100;
-    jobs[curIdx].depositMethod     = method;
-    jobs[curIdx].depositDate       = date;
-    jobs[curIdx].depositRef        = ref;
-    // Resolve contractPrice — never fall back to lastCalc.final (CC price) for cash jobs
-    const pt = jobs[curIdx].contractPriceType || '';
-    const contractPrice = jobs[curIdx].contractPrice > 0
-      ? jobs[curIdx].contractPrice
-      : pt === 'Cash' ? (lastCalc.cash || 0)
-      : pt === 'CC'   ? (lastCalc.final || 0)
-      : (lastCalc.final || 0);
-    if (!jobs[curIdx].contractPrice && contractPrice > 0) {
-      jobs[curIdx].contractPrice = contractPrice; // backfill if missing
+  const idx = curIdx;
+  const job = idx >= 0 ? jobs[idx] : null;
+  if (!job) return;
+  // Resolve contractPrice — never fall back to lastCalc.final (CC price) for cash jobs
+  const pt = job.contractPriceType || '';
+  const contractPrice = job.contractPrice > 0 ? job.contractPrice
+    : pt === 'Cash' ? (lastCalc.cash || 0)
+    : (lastCalc.final || 0);
+  let depositTotal = Math.round(((job.depositPaid || 0) + amount) * 100) / 100;
+  let balance      = Math.max(0, Math.round((contractPrice - depositTotal) * 100) / 100);
+  let confirmed    = null;
+
+  // v3.42.1 - the cloud confirms the payment BEFORE this device shows it as recorded
+  if (settings.scriptUrl) {
+    const btn = document.getElementById('dep_saveBtn');
+    _payBusy = true; btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      confirmed = await sendNewPayment(job, {
+        contactUID:        job.contactUID        || '',
+        custName:          job.custName          || '',
+        status:            'Deposit Received',
+        contractPrice:     contractPrice,
+        contractPriceType: job.contractPriceType || '',
+        depositType:       job.depositType       || '50pct',
+        depositRequired:   job.depositRequired   || 0,
+        depositMethod:     method,
+        depositDate:       date,
+        depositRef:        ref,
+        balanceDue:        balance,
+        notes:             job.notes             || '',
+        lostReason:        job.lostReason        || '',
+      }, { type: 'deposit', amount, method, date, ref });
+    } catch (e) {
+      paymentFailedAlert(e);
+      return;
+    } finally {
+      _payBusy = false; btn.disabled = false; btn.textContent = 'Save Deposit';
     }
-    jobs[curIdx].balanceDue = Math.max(0, Math.round((contractPrice - jobs[curIdx].depositPaid) * 100) / 100);
-    persistJobs();
+    depositTotal = confirmed.depositTotal;
+    if (confirmed.balanceDue !== null) balance = confirmed.balanceDue;
   }
 
-  document.getElementById('propStatus').value = 'Deposit Received';
-  updateBadge();
+  job.depositPaid   = depositTotal;
+  job.depositMethod = method;
+  job.depositDate   = date;
+  job.depositRef    = ref;
+  if (!job.contractPrice && contractPrice > 0) job.contractPrice = contractPrice; // backfill if missing
+  job.balanceDue    = balance;
+  if (confirmed) { job.totalPaid = confirmed.totalPaid; job.balanceDue_calc = balance; }
+  persistJobs();
 
-  // Use updateStatus to write deposit directly to Jobs sheet immediately.
-  // This is faster and more targeted than saveJob() which can trigger
-  // a full loadCloud() that races with the deposit write.
-  const j = jobs[curIdx];
-  if (settings.scriptUrl && j) {
-    cloudCall({ action: 'updateStatus', data: {
-      jobId:             j.jobId || j.id.split('-')[0],
-      contactUID:        j.contactUID        || '',
-      custName:          j.custName          || '',
-      status:            'Deposit Received',
-      contractPrice:     j.contractPrice     || 0,
-      contractPriceType: j.contractPriceType || '',
-      depositType:       j.depositType       || '50pct',
-      depositRequired:   j.depositRequired   || 0,
-      depositPaid:       j.depositPaid       || 0,
-      depositMethod:     j.depositMethod     || method,
-      depositDate:       j.depositDate       || date,
-      depositRef:        j.depositRef        || ref,
-      balanceDue:        j.balanceDue        || 0,
-      notes:             j.notes             || '',
-      lostReason:        j.lostReason        || '',
-    }}).then(() => {
-      // After deposit is safely written, do the full save
-      saveJob();
-    }).catch(() => saveJob());
-  } else {
+  // Only touch the open form if the same estimate is still on screen
+  if (curIdx === idx) {
+    document.getElementById('propStatus').value = 'Deposit Received';
+    updateBadge();
     saveJob();
+  } else {
+    job.propStatus = 'Deposit Received';
+    persistJobs();
   }
 
   status('✓ Deposit recorded — $' + amount.toLocaleString() + ' via ' + method);
@@ -14741,12 +14775,49 @@ async function openRecordFinalPayment() {
   openM('mFinalPayment');
 }
 
-function confirmFinalPayment() {
+async function confirmFinalPayment() {
+  if (_payBusy) return;
   const amount = parseFloat(document.getElementById('fp_amount').value) || 0;
   const method = document.getElementById('fp_method').value;
   const date   = document.getElementById('fp_date').value;
   const ref    = document.getElementById('fp_ref').value.trim();
   if (amount <= 0) { alert('Please enter the payment amount'); return; }
+
+  // v3.42.1 - the cloud confirms the payment BEFORE this device shows it as recorded
+  const fpJob = curIdx >= 0 ? jobs[curIdx] : null;
+  if (settings.scriptUrl && fpJob) {
+    const idx = curIdx;
+    const btn = document.getElementById('fp_saveBtn');
+    _payBusy = true; btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      await sendNewPayment(fpJob, {
+        contactUID:          fpJob.contactUID     || '',
+        custName:            fpJob.custName       || '',
+        status:              'Paid in Full',
+        contractPrice:       fpJob.contractPrice  || 0,
+        contractPriceType:   fpJob.contractPriceType || '',
+        depositType:         fpJob.depositType    || '50pct',
+        depositRequired:     fpJob.depositRequired|| 0,
+        depositPaid:         fpJob.depositPaid    || 0,
+        depositMethod:       fpJob.depositMethod  || '',
+        depositDate:         fpJob.depositDate    || '',
+        depositRef:          fpJob.depositRef     || '',
+        finalPaymentAmount:  amount,
+        finalPaymentMethod:  method,
+        finalPaymentDate:    date,
+        finalPaymentRef:     ref,
+        balanceDue:          0,
+        notes:               fpJob.notes          || '',
+        lostReason:          fpJob.lostReason     || ''
+      }, { type: 'final', amount, method, date, ref });
+    } catch (e) {
+      paymentFailedAlert(e);
+      return;
+    } finally {
+      _payBusy = false; btn.disabled = false; btn.textContent = 'Save & Close Job';
+    }
+    if (curIdx !== idx) { alert('Payment saved. Reopen that estimate to see it.'); closeM('mFinalPayment'); loadCloud(); return; }
+  }
 
   if (curIdx >= 0) {
     jobs[curIdx].finalPaymentAmount = amount;
@@ -14817,35 +14888,6 @@ function confirmFinalPayment() {
   document.getElementById('propStatus').value = 'Paid in Full';
   updateBadge();
   closeM('mFinalPayment');
-
-  // Use updateStatus — NOT saveJob — to prevent ghost estimate revisions.
-  // saveJob() re-reads the estimator form and creates a new revision letter
-  // if the form isn't fully loaded. updateStatus writes directly to Jobs sheet only.
-  const j = curIdx >= 0 ? jobs[curIdx] : null;
-  if (settings.scriptUrl && j) {
-    cloudCall({ action: 'updateStatus', data: {
-      jobId:               j.jobId || j.id.split('-')[0],
-      estimateId:          j.id             || '',
-      contactUID:          j.contactUID     || '',
-      custName:            j.custName       || '',
-      status:              'Paid in Full',
-      contractPrice:       j.contractPrice  || 0,
-      contractPriceType:   j.contractPriceType || '',
-      depositType:         j.depositType    || '50pct',
-      depositRequired:     j.depositRequired|| 0,
-      depositPaid:         j.depositPaid    || 0,
-      depositMethod:       j.depositMethod  || '',
-      depositDate:         j.depositDate    || '',
-      depositRef:          j.depositRef     || '',
-      finalPaymentAmount:  amount,
-      finalPaymentMethod:  method,
-      finalPaymentDate:    date,
-      finalPaymentRef:     ref,
-      balanceDue:          0,
-      notes:               j.notes          || '',
-      lostReason:          j.lostReason     || ''
-    }}).catch(e => console.warn('confirmFinalPayment updateStatus failed:', e));
-  }
 
   status('✓ Final payment recorded — Job closed!');
 }
@@ -22208,8 +22250,8 @@ async function bomDelete(id) {
 }
 </script>
 <script>
-// ===== v3.41.0 / v3.41.1 - Subcontractor work orders =====
-// Needs Code20.gs (v2.21.1). One work order per estimate. Publishing freezes a revision; the link always shows the newest one.
+// ===== v3.41.0 / v3.42.0 - Subcontractor work orders =====
+// Needs Code21.gs (v2.22.0). One work order per estimate. Publishing freezes a revision; the link always shows the newest one.
 // Job details always come from the saved estimate on the server. Pricing is never sent to or shown on a work order.
 let woCtx = null, woEstId = '', woBusy = false;
 function woEl(id) { return document.getElementById(id); }
@@ -22238,6 +22280,7 @@ function woLocalRestore() {
   let f; try { f = JSON.parse(raw); } catch (e) { return; }
   woEl('woSub').value = f.subName || ''; woEl('woTarget').value = f.targetDate || ''; woEl('woGateNote').value = f.gateNote || '';
   woEl('woScope').value = f.scopeText || ''; woEl('woNotes').value = f.jobNotes || ''; woEl('woChange').value = f.changeNote || '';
+  woEl('woMat').checked = f.includeMaterials !== false;
   woEl('woRestored').style.display = '';
 }
 function woDiscardLocal() { woLocalClear(); woFill(true); woBase = woSnap(); }
@@ -22249,9 +22292,9 @@ async function woCloud(action, data) {
   if (!settings.scriptUrl) throw new Error('Cloud is not connected. Connect it in the Setup tab first.');
   const res = await cloudCall({ action: action, data: data || {} });
   if (res && res.error) {
-    throw new Error(/^Unknown action/.test(res.error) ? 'The backend does not have work orders yet. Deploy Code20.gs (v2.21.1) first.' : res.error);
+    throw new Error(/^Unknown action/.test(res.error) ? 'The backend does not have work orders yet. Deploy Code21.gs (v2.22.0) first.' : res.error);
   }
-  if (!res || !res.success) throw new Error('No usable answer from the backend. Check that Code20.gs (v2.21.1) is deployed.');
+  if (!res || !res.success) throw new Error('No usable answer from the backend. Check that Code21.gs (v2.22.0) is deployed.');
   return res;
 }
 async function openWorkOrder() {
@@ -22295,11 +22338,24 @@ function woFill(resetFields) {
     woEl('woScope').value = src ? src.scopeText : (c.scopeDefault || '');
     woEl('woNotes').value = src ? src.jobNotes : '';
     woEl('woChange').value = '';
+    woEl('woMat').checked = src ? src.includeMaterials !== false : true;
   }
+  woMatRender();
   woEl('woChangeWrap').style.display = (w && w.live) ? '' : 'none';
   woEl('woBtnPublish').textContent = (w && w.live) ? 'Publish Rev ' + nextRev : 'Publish';
   woErr('');
   woRenderLive(); woRenderHist();
+}
+// v3.42.0 - the linked bill of materials goes on the sub's page as a list with no prices
+function woMatRender() {
+  const c = woCtx, wrap = woEl('woMatWrap'); if (!wrap) return;
+  if (!c || !c.bom) { wrap.style.display = 'none'; return; }
+  wrap.style.display = '';
+  woEl('woMatTxt').textContent = 'Include the materials list from ' + c.bom.bomId + ' (' + c.bom.count + ' item' + (c.bom.count === 1 ? '' : 's') + ', no prices)';
+  const bits = [];
+  if (c.bom.linked > 1) bits.push('Using the newest of ' + c.bom.linked + ' bills linked to this estimate.');
+  if (c.bomChanged) bits.push('<b style="color:var(--orange)">The bill changed since the last publish. Publish a new revision to update the crew.</b>');
+  woEl('woMatNote').innerHTML = bits.join(' ');
 }
 function woToken(w) { const m = /[?&]wo=([0-9a-fA-F]+)/.exec((w && w.url) || ''); return m ? m[1] : ''; }
 function woShortOn() { try { return localStorage.getItem('fp_wo_short') === '1'; } catch (e) { return false; } }
@@ -22350,7 +22406,8 @@ function woFields() {
   const name = woEl('woSub').value.trim();
   const sub = loadSubs().find(s => String(s.name || '').trim().toLowerCase() === name.toLowerCase());
   return { subId: sub ? sub.id : '', subName: name, targetDate: woEl('woTarget').value, gateNote: woEl('woGateNote').value,
-           scopeText: woEl('woScope').value, jobNotes: woEl('woNotes').value, changeNote: woEl('woChange').value };
+           scopeText: woEl('woScope').value, jobNotes: woEl('woNotes').value, changeNote: woEl('woChange').value,
+           includeMaterials: woEl('woMat').checked };
 }
 function woSetBusy(b) { woBusy = b; ['woBtnPreview', 'woBtnSave', 'woBtnPublish'].forEach(id => { const e = woEl(id); if (e) e.disabled = b; }); }
 async function woSave(publish) {
