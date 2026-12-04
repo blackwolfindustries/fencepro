@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.42.1</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.42.2</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4450,6 +4450,7 @@ function applyTheme(raw) {
     </div>
     <!-- Deposit summary -->
     <div id="rdSummary" style="background:var(--danger-soft-bg);border-bottom:1px solid var(--danger-line-light);padding:14px 20px;font-size:13px;color:var(--danger-header)"></div>
+    <div id="rdPayments" style="padding:14px 20px 0;font-size:13px;color:var(--text);max-height:160px;overflow:auto"></div>
     <!-- Form -->
     <div style="padding:20px">
       <label style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:6px">Reason for Reversal <span style="color:var(--danger-solid)">*</span></label>
@@ -4469,9 +4470,10 @@ function applyTheme(raw) {
         <option value="Committed">Committed</option>
         <option value="Sent">Sent</option>
         <option value="Accepted">Accepted</option>
+        <option value="">Keep current status</option>
       </select>
       <div style="display:flex;gap:10px">
-        <button class="btn" style="flex:1;background:var(--danger-solid);color:var(--danger-text);border-color:var(--danger-solid);font-weight:700" onclick="confirmReverseDeposit()">↩ Confirm Reversal</button>
+        <button id="rd_btn" class="btn" style="flex:1;background:var(--danger-solid);color:var(--danger-text);border-color:var(--danger-solid);font-weight:700" onclick="confirmReverseDeposit()">↩ Confirm Reversal</button>
         <button class="btn" style="flex:1" onclick="closeM('mReverseDeposit')">Cancel</button>
       </div>
     </div>
@@ -6193,6 +6195,8 @@ function normalizeJob(j) {
     depositOverrideDol: n(j.depositOverrideDol, j['Deposit Override Dol'],0),
     depositRequired:    n(j.depositRequired,    j['Deposit Required'],    0),
     depositPaid:        n(j.depositPaid,        j['Deposit Paid'],        0),
+    depositLocked:      !!j.depositLocked,
+    depositReversedAt:  j.depositReversedAt || '',
     depositMethod:      s(j.depositMethod,      j['Deposit Method'],      ''),
     depositDate:        s(j.depositDate,        j['Deposit Date'],        ''),
     depositRef:         s(j.depositRef,         j['Deposit Ref'],         ''),
@@ -10602,7 +10606,11 @@ async function loadCloud() {
           // (user intentionally changed it — even if moving backwards in rank).
           // If no timestamp, fall back to rank-based rescue (higher rank wins).
           const localEntry = localStatusMap[norm.id];
-          if (localEntry && norm.id) {
+          // v3.42.2 - a status this device held from before a reversal gives way to the cloud
+          const staleDeposit = !!(norm.depositLocked && !(norm.depositPaid > 0) && localEntry && (localEntry.changedAt
+            ? new Date(localEntry.changedAt) < new Date(norm.depositReversedAt || 0)
+            : (norm.depositReversedAt || localEntry.status === 'Deposit Received')));
+          if (localEntry && norm.id && !staleDeposit) {
             const localSt       = localEntry.status;
             const localChanged  = localEntry.changedAt ? new Date(localEntry.changedAt) : null;
             // Cloud status changed at — from Jobs tab Status Changed At field
@@ -10638,6 +10646,8 @@ async function loadCloud() {
           const localWF = localWFMap[norm.id];
           if (localWF) {
             WF_FIELDS.forEach(f => {
+              // v3.42.2 - after a reversal the cloud's blank or zero is correct
+              if (norm.depositLocked && ['depositPaid','depositMethod','depositDate','depositRef','balanceDue'].includes(f)) return;
               const lv = localWF[f];
               const cv = norm[f];
               const localHas = lv !== undefined && lv !== null && lv !== '' && lv !== 0;
@@ -11037,69 +11047,66 @@ async function boardMoveJob(jobIdx, newStage) {
 // ════════════════════════════════════════════════
 let _reverseDepositIdx = -1;
 
+// v3.42.2 - the reversal is made in the cloud first; this screen changes only after it confirms
+let _rdDeps = [], _rdBusy = false;
+
 async function openReverseDeposit(jobIdx, event) {
   event.stopPropagation(); // don't open the estimate
-  let job = jobs[jobIdx];
+  const job = jobs[jobIdx];
   if (!job) return;
-  // Resolve index once — don't rely on mutable curIdx across the await boundary.
-  const _rdJobIdx = jobIdx;
-  if (settings.scriptUrl && job) {
+  const jobNo = String(job.jobId || job.id.split('-')[0]);
+  _rdDeps = [];
+  let cloud = null;
+  if (settings.scriptUrl) {
     try {
-      const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.jobId || job.id.split('-')[0], estimateId: job.id } });
-      if (fresh?.job) {
-        const norm = normalizeJob(fresh.job);
-        ['contractPrice','contractPriceType','depositType','depositRequired',
-         'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-         'scheduledDate','scheduledCrew','scheduleNotes',
-         'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef'].forEach(f => {
-          const v = norm[f];
-          if (v !== undefined && v !== null && v !== '') {
-            if (typeof v === 'number' || !isNaN(Number(v))) {
-              // v3.20.4 — balanceDue's one legitimate zero ("paid in full") was
-              // being blocked by this >0 guard forever; let it through.
-              if (Number(v) > 0 || f === 'balanceDue') { job[f] = v; if (_rdJobIdx >= 0) jobs[_rdJobIdx][f] = v; }
-            } else {
-              job[f] = v; if (_rdJobIdx >= 0) jobs[_rdJobIdx][f] = v;
-            }
-          }
-        });
-        // Infer contractPrice from priceType + lastCalc if server returned 0
-        if (!(job.contractPrice > 0)) {
-          const pt = job.contractPriceType || '';
-          job.contractPrice = pt === 'Cash' ? (lastCalc.cash || 0)
-                            : pt === 'CC'   ? (lastCalc.final || 0)
-                            : (lastCalc.final || 0);
-          if (_rdJobIdx >= 0) jobs[_rdJobIdx].contractPrice = job.contractPrice;
-        }
-        persistJobs();
-      }
-    } catch(e) { console.warn('fresh fetch failed, using local data', e); }
+      const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.id, estimateId: job.id } });
+      if (!fresh || !fresh.job) throw new Error((fresh && fresh.error) || 'No reply');
+      cloud = fresh.job;
+    } catch (e) {
+      alert('Could not read this job from the cloud, so nothing can be reversed right now.\n\n' + e.message);
+      return;
+    }
+    _rdDeps = (cloud.payments || []).filter(p => p.type === 'deposit');
+    const held = _rdDeps.length ? _rdDeps.reduce((t, p) => t + p.amount, 0) : (Number(cloud.depositPaid || cloud['Deposit Paid']) || 0);
+    if (!(held > 0)) {
+      Object.assign(job, { depositPaid: 0, depositMethod: '', depositDate: '', depositRef: '' });
+      persistJobs(); renderBoard();
+      alert('The cloud shows no deposit on job ' + jobNo + '. This screen has been updated.');
+      return;
+    }
   }
   _reverseDepositIdx = jobIdx;
 
-  // Reset form
+  const fmt = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  const esc = t => String(t || '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const day = d => d ? new Date(String(d).split('T')[0] + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Unknown date';
+  const line = (amt, date, method, ref) => `<strong>${fmt(amt)}</strong> · ${esc(day(date))}${method ? ' · ' + esc(method) : ''}${ref ? ' · Ref: ' + esc(ref) : ''}`;
+  const single = cloud ? (Number(cloud.depositPaid || cloud['Deposit Paid']) || 0) : (job.depositPaid || 0);
+
   document.getElementById('rdReason').value = '';
   document.getElementById('rdNotes').value  = '';
-  document.getElementById('rdStatus').value = 'Committed';
-
-  // Build summary
-  const fmt = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
-  const dateStr = job.depositDate
-    ? new Date(job.depositDate + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' })
-    : 'Unknown date';
-  const method = job.depositMethod ? ' · ' + job.depositMethod : '';
-  const ref    = job.depositRef    ? ' · Ref: ' + job.depositRef : '';
+  document.getElementById('rdStatus').value = _rdDeps.length > 1 ? '' : 'Committed';
   document.getElementById('rdSummary').innerHTML =
-    `<div style="font-weight:700;font-size:14px;margin-bottom:4px">
-       ${job.custName || 'Unknown'} — ${(job.id || '').split('-')[0] || job.id || ''}
-     </div>
-     <div>Deposit of <strong>${fmt(job.depositPaid)}</strong> recorded on ${dateStr}${method}${ref}</div>
-     <div style="margin-top:4px;color:var(--danger-text-strong)">This will clear all deposit fields and reset the estimate status.</div>`;
-
+    `<div style="font-weight:700;font-size:14px;margin-bottom:4px">${esc(job.custName || 'Unknown')} · Job ${esc(jobNo)}</div>
+     <div>The reversed deposit stays on record, marked as voided.</div>`;
+  const box = document.getElementById('rdPayments');
+  if (_rdDeps.length) {
+    box.innerHTML = (_rdDeps.length > 1 ? '<div style="font-weight:700;margin-bottom:6px">Check the deposit to reverse</div>' : '') +
+      _rdDeps.map((p, i) => `<label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" class="rd_pick" value="${i}" ${_rdDeps.length === 1 ? 'checked' : ''} style="width:auto">
+        <span>${line(p.amount, p.date, p.method, p.ref)}${p.estimateId ? ' · ' + esc(p.estimateId) : ''}</span></label>`).join('');
+    box.querySelectorAll('.rd_pick').forEach(c => c.onchange = () => {
+      const all = [...box.querySelectorAll('.rd_pick')].every(x => x.checked);
+      document.getElementById('rdStatus').value = all ? 'Committed' : '';
+    });
+  } else {
+    box.innerHTML = 'Deposit of ' + line(single, cloud ? (cloud.depositDate || cloud['Deposit Date']) : job.depositDate,
+      cloud ? (cloud.depositMethod || cloud['Deposit Method']) : job.depositMethod, cloud ? (cloud.depositRef || cloud['Deposit Ref']) : job.depositRef);
+  }
   document.getElementById('mReverseDeposit').classList.remove('hidden');
 }
 
 async function confirmReverseDeposit() {
+  if (_rdBusy) return;
   const reason = document.getElementById('rdReason').value;
   if (!reason) { showToast('⚠️ Please select a reason'); return; }
 
@@ -11107,52 +11114,64 @@ async function confirmReverseDeposit() {
   const job = jobs[idx];
   if (!job) return;
 
-  const newStatus = document.getElementById('rdStatus').value || 'Committed';
+  const newStatus = document.getElementById('rdStatus').value;
   const extraNote = document.getElementById('rdNotes').value.trim();
   const fmt       = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  const picked    = [...document.querySelectorAll('#rdPayments .rd_pick:checked')].map(c => _rdDeps[Number(c.value)].paymentId);
+  if (_rdDeps.length && !picked.length) { showToast('⚠️ Check the deposit to reverse'); return; }
 
-  // Build audit trail entry
-  const dateStr = new Date().toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
-  const depositAmt    = fmt(job.depositPaid || 0);
-  const depositMethod = job.depositMethod ? ' (' + job.depositMethod + ')' : '';
-  const auditLine     = `[${dateStr}] Deposit of ${depositAmt}${depositMethod} reversed — ${reason}${extraNote ? ': ' + extraNote : ''} → Status reset to ${newStatus}`;
+  let res = null;
+  if (settings.scriptUrl) {
+    const btn = document.getElementById('rd_btn');
+    const label = btn.textContent;
+    _rdBusy = true; btn.disabled = true; btn.textContent = 'Reversing...';
+    try {
+      res = await cloudCall({ action: 'reverseDeposit', data: {
+        jobId: String(job.jobId || job.id.split('-')[0]), estimateId: job.id,
+        paymentIds: picked, reason, notes: extraNote, newStatus
+      } });
+      if (!res || res.error || !res.success) throw new Error((res && res.error) || 'No reply. Check that Code25 is deployed.');
+    } catch (e) {
+      alert('The reversal was NOT confirmed.\n\n' + e.message + '\n\nNothing on this screen was changed. Leave this window open and press Confirm Reversal again. It will not reverse twice.');
+      return;
+    } finally {
+      _rdBusy = false; btn.disabled = false; btn.textContent = label;
+    }
+  }
 
-  // Append to internalNotes
-  const existingNotes = (job.internalNotes || '').trim();
-  job.internalNotes   = existingNotes ? existingNotes + '\n' + auditLine : auditLine;
+  // Apply the result here (offline: same behaviour as before)
+  const price = job.contractPrice || job.calc_final || 0;
+  const amount = job.depositPaid || 0;
+  const auditLine = res ? res.auditLine
+    : `[${new Date().toISOString().split('T')[0]}] Deposit of ${fmt(amount)} reversed: ${reason}${extraNote ? ': ' + extraNote : ''}${newStatus ? '. Status reset to ' + newStatus : ''}`;
+  const openForm = curIdx === idx;
+  const existingNotes = String((openForm ? val('internalNotes') : job.internalNotes) || '').trim();
+  if (auditLine) job.internalNotes = existingNotes ? existingNotes + '\n' + auditLine : auditLine;
 
-  // Clear all deposit fields
-  job.depositPaid     = 0;
-  job.depositMethod   = '';
-  job.depositDate     = '';
-  job.depositRef      = '';
-  job.depositRequired = 0;
-  job.balanceDue      = job.contractPrice || job.calc_final || 0;
+  job.depositPaid   = res ? res.depositPaid   : 0;
+  job.depositMethod = res ? res.depositMethod : '';
+  job.depositDate   = res ? res.depositDate   : '';
+  job.depositRef    = res ? res.depositRef    : '';
+  job.totalPaid     = res ? res.totalPaid     : (Number(job.finalPaymentAmount) || 0);
+  job.balanceDue    = res ? res.balanceDue    : Math.max(0, price - job.totalPaid);
+  job.balanceDue_calc = job.balanceDue;
+  job.depositLocked = true;
+  if (Array.isArray(job.payments) && res) job.payments = job.payments.filter(p => !res.reversed.some(r => r.paymentId === p.paymentId));
+  const status = res ? (newStatus ? res.status : job.propStatus) : (newStatus || job.propStatus);
+  job.propStatus = status;
+  if (job.statusChangedAt) job.statusChangedAt = new Date().toISOString();
 
-  // Reset status
-  job.propStatus = newStatus;
-
-  // If this estimate is currently open in the form, refresh it
-  if (curIdx === idx) {
+  if (openForm) {
     setVal('internalNotes', job.internalNotes);
     const statusEl = document.getElementById('propStatus');
-    if (statusEl) statusEl.value = newStatus;
-    // Clear deposit display fields in the form
-    ['depositPaid','depositMethod','depositDate','depositRef'].forEach(f => {
-      const el = document.getElementById(f); if (el) el.value = '';
-    });
+    if (statusEl) statusEl.value = status;
+    updateBadge();
   }
 
   persistJobs();
   renderBoard();
   closeM('mReverseDeposit');
-  showToast(`↩ Deposit reversed — ${(job.custName||'').split(' ')[0]} reset to ${newStatus}`);
-
-  // Sync to cloud
-  if (settings.scriptUrl) {
-    try { await cloudCall({ action:'saveJob', data:job }); }
-    catch(e) { console.error('Cloud sync after reversal failed:', e); }
-  }
+  showToast(`↩ Deposit reversed${newStatus ? ' · status ' + newStatus : ''}`);
 }
 
 function renderJobsList() {
