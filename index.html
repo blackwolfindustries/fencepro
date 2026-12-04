@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.44.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.44.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -6115,8 +6115,8 @@ function normalizeJob(j) {
     // fallback used everywhere `company` is missing) the moment you saved.
     company:     s(j.company,    j['Company'],       'BWI'),
     projDesc:    s(j.projDesc,   j['Project Description'], ''),
-    scopeNotes:  s(j.scopeNotes, j['Scope Notes'],   ''),
-    internalNotes: s(j.internalNotes, j['Internal Notes'], ''),
+    scopeNotes:  String(s(j.scopeNotes, j['Scope Notes'],   '')),
+    internalNotes: String(s(j.internalNotes, j['Internal Notes'], '')),
     lostReason:  s(j.lostReason, j['Lost Reason'],   ''),
     propStatus:  s(j.propStatus || j.proposalStatus, j['Status'], 'Draft'),
     franchiseOn: bool(j.franchiseOn, j['Franchise On'], true),
@@ -6811,15 +6811,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const localNotesMap = {};
         jobs.forEach(j => {
           if (!j.id) return;
-          if (j.internalNotes?.trim()) { if (!localNotesMap[j.id]) localNotesMap[j.id] = {}; localNotesMap[j.id].internalNotes = j.internalNotes; }
-          if (j.scopeNotes?.trim())    { if (!localNotesMap[j.id]) localNotesMap[j.id] = {}; localNotesMap[j.id].scopeNotes = j.scopeNotes; }
+          if (String(j.internalNotes || '').trim()) { if (!localNotesMap[j.id]) localNotesMap[j.id] = {}; localNotesMap[j.id].internalNotes = j.internalNotes; }
+          if (String(j.scopeNotes || '').trim())    { if (!localNotesMap[j.id]) localNotesMap[j.id] = {}; localNotesMap[j.id].scopeNotes = j.scopeNotes; }
         });
         if (openId) {
           if (liveInternalNotes.trim()) { if (!localNotesMap[openId]) localNotesMap[openId] = {}; localNotesMap[openId].internalNotes = liveInternalNotes; }
           if (liveScopeNotes.trim())    { if (!localNotesMap[openId]) localNotesMap[openId] = {}; localNotesMap[openId].scopeNotes = liveScopeNotes; }
         }
+        const pendingStatus = {};
+        jobs.forEach(j => {
+          if (j.id && j.cloudStatus && j.propStatus && j.propStatus !== j.cloudStatus)
+            pendingStatus[j.id] = { to: j.propStatus, from: j.cloudStatus, at: j.statusChangedAt };
+        });
         jobs = [...data.jobs.map(j => {
           const norm = normalizeJob(j);
+          const pend = pendingStatus[norm.id];
+          if (pend && pend.from === norm.cloudStatus) { norm.propStatus = pend.to; norm.statusChangedAt = pend.at; }
           const saved = localNotesMap[norm.id];
           if (saved?.internalNotes) norm.internalNotes = saved.internalNotes;
           if (saved?.scopeNotes)    norm.scopeNotes    = saved.scopeNotes;
@@ -6838,7 +6845,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const prefix = String(c.jobId || '').split('-')[0];
             if (!prefix) return;
             if (!costMap[prefix]) costMap[prefix] = { costs: [] };
-            costMap[prefix].costs.push(c);
+            costMap[prefix].costs.push({ ...c, id: c.id || c.costId });
           });
           localStorage.setItem('fp_jobCosts', JSON.stringify(costMap));
         }
@@ -6897,6 +6904,9 @@ document.addEventListener('DOMContentLoaded', () => {
         loadContacts();
         updateContactsStatus();
         setCloud('saved', 'Loaded ✓');
+        localStorage.setItem('fp_lastCloudLoad', Date.now().toString());
+        loadCloudContacts();
+        loadCloudJobCosts();
 
       } catch(e) {
         console.warn('getAll startup failed — falling back to sequential load:', e);
@@ -7659,6 +7669,8 @@ async function loadCloudJobCosts() {
       const localOnly = (existing.costs || []).filter(c => !cloudCostIds.has(c.id));
       merged2[eId] = { costs: [...cloudCosts, ...localOnly] };
     });
+    // v3.44.1 - remove damaged copies that were saved on this device without an ID
+    Object.keys(merged2).forEach(k => { merged2[k] = { ...merged2[k], costs: (merged2[k].costs || []).filter(c => c.id) }; });
     localStorage.setItem('fp_jobCosts2', JSON.stringify(merged2));
 
     // Keep legacy fp_jobCosts in sync too (for any code still reading it)
@@ -15066,7 +15078,8 @@ function hideSummarySearch() {
 // ── Storage helpers ─────────────────────────────
 function getEstCostData(estimateId) {
   const all = JSON.parse(localStorage.getItem('fp_jobCosts2') || '{}');
-  return all[estimateId] || { costs: [] };
+  const d = all[estimateId] || { costs: [] };
+  return { ...d, costs: (d.costs || []).filter(c => c.id) };   // v3.44.1
 }
 
 function saveEstCostData(estimateId, data) {
@@ -15286,7 +15299,7 @@ function renderEstimateCosts(estimateId, containerId) {
   const renderRows = (entries, cat) => {
     if (entries.length === 0) return '';
     return entries.map(c => {
-      const safeId  = c.id.replace(/[^a-zA-Z0-9_]/g,'_');
+      const safeId  = String(c.id || '').replace(/[^a-zA-Z0-9_]/g,'_');
       const dateStr = c.date ? new Date(c.date + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'}) : '—';
       const label   = [c.vendor, c.desc].filter(Boolean).join(' — ') || '—';
       return `<div id="cost-row-${safeId}" style="padding:8px 10px;border-bottom:1px solid var(--border)">
@@ -15383,7 +15396,7 @@ function migrateLegacyJobCosts() {
         const estId = c.estimateId || pinnedId || prefix;
         if (!migrated[estId]) migrated[estId] = { costs: [] };
         migrated[estId].costs.push({
-          id:        c.id,
+          id:        c.id || c.costId,
           type:      c.type   || 'Other',
           vendor:    '',
           desc:      c.desc   || '',
