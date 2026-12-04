@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.43.2</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.44.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4170,7 +4170,7 @@ function applyTheme(raw) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
       <div class="f">
         <label>AMOUNT RECEIVED</label>
-        <input type="number" id="dep_amount" placeholder="0.00" step="0.01">
+        <input type="number" id="dep_amount" placeholder="0.00" step="0.01" oninput="payAfterUpdate('dep')">
       </div>
       <div class="f">
         <label>PAYMENT METHOD</label>
@@ -4198,9 +4198,10 @@ function applyTheme(raw) {
         <span style="font-weight:700;color:var(--orange)" id="dep_required">—</span>
       </div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:6px;margin-top:3px">
-        <span style="color:var(--text3)">Balance Remaining</span>
+        <span style="color:var(--text3)">Balance After This Deposit</span>
         <span style="font-weight:700;color:var(--green)" id="dep_balance_remaining">—</span>
       </div>
+      <div id="dep_over" style="display:none;margin-top:4px;text-align:right;font-weight:700;color:var(--orange)"></div>
     </div>
     <!-- Payment history — shown when prior payments exist on this job -->
     <div id="dep_payment_history" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;margin-bottom:12px"></div>
@@ -4375,7 +4376,7 @@ function applyTheme(raw) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px">
       <div class="f">
         <label>AMOUNT RECEIVED</label>
-        <input type="number" id="fp_amount" placeholder="0.00" step="0.01">
+        <input type="number" id="fp_amount" placeholder="0.00" step="0.01" oninput="payAfterUpdate('fp')">
       </div>
       <div class="f">
         <label>PAYMENT METHOD</label>
@@ -4406,6 +4407,11 @@ function applyTheme(raw) {
         <span style="color:var(--text3)">Balance Due</span>
         <span style="font-weight:700;color:var(--orange)" id="fp_balance_due">—</span>
       </div>
+      <div style="display:flex;justify-content:space-between;margin-top:3px">
+        <span style="color:var(--text3)">Balance After This Payment</span>
+        <span style="font-weight:700;color:var(--green)" id="fp_after">—</span>
+      </div>
+      <div id="fp_over" style="display:none;margin-top:4px;text-align:right;font-weight:700;color:var(--orange)"></div>
     </div>
     <!-- Payment history — shown when prior payments exist -->
     <div id="fp_payment_history" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;margin-bottom:12px"></div>
@@ -6192,6 +6198,7 @@ function normalizeJob(j) {
     })(),
     contractPriceType: s(j.contractPriceType, j['Contract Price Type'], '') ||
                        (j['contractPriceType'] || ''),
+    cloudStatus:        s(j.cloudStatus,        j['Status'],              ''),
     depositType:        s(j.depositType,        j['Deposit Type'],        '50pct'),
     depositPct:         (() => {
       // If depositPct is explicitly set, use it. Otherwise derive from depositType.
@@ -7412,7 +7419,7 @@ function exportFullSystem() {
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href     = url;
-  a.download = 'FencePro_FULL_Backup_' + new Date().toISOString().split('T')[0] + '.json';
+  a.download = 'FencePro_FULL_Backup_' + localYmd() + '.json';
   a.click();
   URL.revokeObjectURL(url);
   const el = document.getElementById('fullSystemResult');
@@ -7467,7 +7474,7 @@ function exportJobsBackup() {
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href     = url;
-  a.download = 'FencePro_Estimates_Backup_' + new Date().toISOString().split('T')[0] + '.json';
+  a.download = 'FencePro_Estimates_Backup_' + localYmd() + '.json';
   a.click();
   URL.revokeObjectURL(url);
   status('Estimates backed up — ' + jobs.length + ' estimates exported');
@@ -7509,7 +7516,7 @@ function exportContactsBackup() {
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href     = url;
-  a.download = 'FencePro_Contacts_Backup_' + new Date().toISOString().split('T')[0] + '.json';
+  a.download = 'FencePro_Contacts_Backup_' + localYmd() + '.json';
   a.click();
   URL.revokeObjectURL(url);
   status('Contacts backed up — ' + contacts.length + ' contacts exported');
@@ -8909,6 +8916,9 @@ function collectData() {
     scheduledDate:      curIdx >= 0 ? (jobs[curIdx]?.scheduledDate      || '')  : '',
     scheduledCrew:      curIdx >= 0 ? (jobs[curIdx]?.scheduledCrew      || '')  : '',
     scheduleNotes:      curIdx >= 0 ? (jobs[curIdx]?.scheduleNotes      || '')  : '',
+    scheduledTime:      curIdx >= 0 ? (jobs[curIdx]?.scheduledTime      || '')  : '',
+    calendarEventId:    curIdx >= 0 ? (jobs[curIdx]?.calendarEventId    || '')  : '',
+    cloudStatus:        curIdx >= 0 ? (jobs[curIdx]?.cloudStatus        || '')  : '',
     finalPaymentAmount: curIdx >= 0 ? (jobs[curIdx]?.finalPaymentAmount || 0)   : 0,
     finalPaymentMethod: curIdx >= 0 ? (jobs[curIdx]?.finalPaymentMethod || '')  : '',
     finalPaymentDate:   curIdx >= 0 ? (jobs[curIdx]?.finalPaymentDate   || '')  : '',
@@ -9161,6 +9171,7 @@ async function _saveJobCore(isQueuedRerun) {
         data.driveFolder = res.folderUrl;
       }
       // Persist the updated record with server-assigned ID
+      noteCloudStatus(newEstimateId, res.status, data.propStatus);
       persistJobs();
       renderEstList();
       renderSiblingPills();  // update pills now that real estimate ID is assigned
@@ -10491,12 +10502,54 @@ function updateWorkflowButtons(status) {
 // ════════════════════════════════════════════════
 // CLOUD API
 // ════════════════════════════════════════════════
+// v3.44.0 - what the cloud holds for a letter's status. cloudStatus differs from propStatus
+// only while a change made on this device has not been saved yet.
+function noteCloudStatus(estId, st, sent) {
+  if (!estId || !st) return;
+  const i = jobs.findIndex(x => x.id === estId);
+  if (i < 0) return;
+  const j = jobs[i];
+  const follow = j.propStatus === j.cloudStatus || (sent !== undefined && j.propStatus === sent);
+  j.cloudStatus = st;
+  if (follow && j.propStatus !== st) {
+    j.propStatus = st;
+    const sel = document.getElementById('propStatus');
+    if (i === curIdx && sel) { sel.value = st; updateBadge(); }
+  }
+  persistJobs();
+}
+function noteCloudAnswer(payload, res) {
+  const d = (payload && payload.data) || {};
+  if (!res) return;
+  if (payload.action === 'updateStatus') {
+    if (res.error) { if (!d.newPayment) alert('That change was NOT saved to the cloud.\n\n' + res.error); return; }
+    noteCloudStatus(d.estimateId, res.status, d.status);
+  } else if (res.error) return;
+  else if (payload.action === 'saveJob') noteCloudStatus(res.estimateId, res.status, d.propStatus);
+  else if (payload.action === 'reverseDeposit') noteCloudStatus(d.estimateId, res.status);
+  else if (payload.action === 'getJob' && res.job) noteCloudStatus(res.job['Estimate ID'], res.job['Status']);
+}
+
+// v3.44.0 - take a fresh cloud copy of one letter. Blanks and zeros are real values.
+function applyFreshJob(job, norm) {
+  ['depositType','depositRequired','depositPaid','depositMethod','depositDate','depositRef','balanceDue',
+   'scheduledDate','scheduledCrew','scheduledTime','scheduleNotes','calendarEventId',
+   'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef',
+   'totalPaid','balanceDue_calc','depositLocked','depositReversedAt'].forEach(f => { job[f] = norm[f]; });
+  job.payments = Array.isArray(norm.payments) ? norm.payments : [];
+  if (norm.contractPrice > 0) { job.contractPrice = norm.contractPrice; job.contractPriceType = norm.contractPriceType; }
+  else if (norm.contractPriceType) job.contractPriceType = norm.contractPriceType;
+}
+
 async function cloudCall(payload) {
   const url = settings.scriptUrl;
   if (!url) throw new Error('No script URL configured');
 
   // v3.42.1 - tell the server this app records money only through newPayment
   if (payload && payload.action === 'updateStatus') payload = { ...payload, data: { ...payload.data, payV: 2 } };
+  // v3.44.0 - this app keeps every workflow detail on the estimate letter. The cloud refuses
+  // status changes from copies that do not say so.
+  if (payload && (payload.action === 'updateStatus' || payload.action === 'saveJob')) payload = { ...payload, data: { ...payload.data, lv: 1 } };
 
   // Inject API key into every request
   const securePayload = { ...payload, key: settings.apiKey || '' };
@@ -10511,7 +10564,9 @@ async function cloudCall(payload) {
 
   const text = await res.text();
   try {
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    try { noteCloudAnswer(payload, parsed); } catch (e) { console.warn('noteCloudAnswer', e); }
+    return parsed;
   } catch(e) {
     console.warn('Non-JSON response from Apps Script:', text.substring(0, 200));
     return { success: true, warning: 'Response was not JSON — check Apps Script logs' };
@@ -10545,24 +10600,12 @@ async function loadCloud() {
         const id = String(j.id || '').trim();
         return id && !cloudIds.has(id);
       });
-      // Build a map of local statuses — used to rescue cases where cloud returns a
-      // lower-ranked status than what we have locally (e.g. Jobs tab has stale data).
-      // Status priority: higher rank = further along in the workflow.
-      const STATUS_RANK = {
-        'Draft':0,'Committed':1,'Sent':2,'Accepted':3,
-        'Deposit Received':4,'Scheduled':5,'In Progress':6,
-        'Ready for Invoice':7,'Invoiced':8,'Paid in Full':9,'Lost':2
-      };
-      // Map of local status + when it was last changed locally
-      // Used to decide whether local or cloud status should win on refresh
-      const localStatusMap = {};
+      // v3.44.0 - the cloud is the record. The only thing kept from this device is a status
+      // changed here and not saved yet, and only while the cloud has not moved since.
+      const pendingStatus = {};
       jobs.forEach(j => {
-        if (j.id && j.propStatus) {
-          localStatusMap[j.id] = {
-            status:    j.propStatus,
-            changedAt: j.statusChangedAt || null
-          };
-        }
+        if (j.id && j.cloudStatus && j.propStatus && j.propStatus !== j.cloudStatus)
+          pendingStatus[j.id] = { to: j.propStatus, from: j.cloudStatus, at: j.statusChangedAt };
       });
 
       // Build a map of local notes — rescue internalNotes and scopeNotes that were
@@ -10595,64 +10638,13 @@ async function loadCloud() {
 
       const isValidId = j => { const p = String(j.id||'').split('-'); return p.length >= 4 && /^[A-Z]$/.test(p[2]); };
 
-      // ── SNAPSHOT all local workflow fields before cloud overwrites jobs[] ──
-      // depositPaid, contractPrice, depositDate etc only live in the Jobs sheet.
-      // If the sheet hasn't updated yet (race condition after save), the cloud
-      // response has zeros and we lose the data. Local snapshot prevents this.
-      const WF_FIELDS = [
-        'contractPrice','contractPriceType',
-        'depositType','depositRequired','depositPaid',
-        'depositMethod','depositDate','depositRef',
-        'balanceDue','scheduledDate','scheduledCrew','scheduleNotes',
-        'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef'
-      ];
-      const localWFMap = {};
-      jobs.forEach(j => {
-        if (!j.id) return;
-        const snap = {};
-        let hasData = false;
-        WF_FIELDS.forEach(f => {
-          const v = j[f];
-          if (v !== undefined && v !== null && v !== '' && v !== 0) {
-            snap[f] = v;
-            hasData = true;
-          }
-        });
-        if (hasData) localWFMap[j.id] = snap;
-      });
-
       jobs = [
         ...data.jobs.map(j => {
           const norm = normalizeJob(j);
-          // Decide whether local or cloud status should win.
-          // If local has a recent statusChangedAt timestamp, local always wins
-          // (user intentionally changed it — even if moving backwards in rank).
-          // If no timestamp, fall back to rank-based rescue (higher rank wins).
-          const localEntry = localStatusMap[norm.id];
-          // v3.42.2 - a status this device held from before a reversal gives way to the cloud
-          const staleDeposit = !!(norm.depositLocked && !(norm.depositPaid > 0) && localEntry && (localEntry.changedAt
-            ? new Date(localEntry.changedAt) < new Date(norm.depositReversedAt || 0)
-            : (norm.depositReversedAt || localEntry.status === 'Deposit Received')));
-          if (localEntry && norm.id && !staleDeposit) {
-            const localSt       = localEntry.status;
-            const localChanged  = localEntry.changedAt ? new Date(localEntry.changedAt) : null;
-            // Cloud status changed at — from Jobs tab Status Changed At field
-            const cloudChanged  = norm.statusChangedAt ? new Date(norm.statusChangedAt) : null;
-
-            if (localChanged) {
-              // Local has a timestamp — if it's newer than cloud, local wins regardless of rank
-              if (!cloudChanged || localChanged > cloudChanged) {
-                norm.propStatus       = localSt;
-                norm.statusChangedAt  = localEntry.changedAt;
-              }
-            } else {
-              // No timestamp — use rank rescue (higher rank wins)
-              const cloudRank = STATUS_RANK[norm.propStatus] ?? -1;
-              const localRank = STATUS_RANK[localSt]         ?? -1;
-              if (localRank > cloudRank) {
-                norm.propStatus = localSt;
-              }
-            }
+          const pend = pendingStatus[norm.id];
+          if (pend && pend.from === norm.cloudStatus) {
+            norm.propStatus = pend.to;
+            norm.statusChangedAt = pend.at;
           }
           // If local has non-empty notes but cloud returned empty, keep local notes.
           // This rescues notes saved locally but not yet synced (or cloud sync failed).
@@ -10664,21 +10656,6 @@ async function loadCloud() {
             if (localNotes.scopeNotes && !norm.scopeNotes) {
               norm.scopeNotes = localNotes.scopeNotes;
             }
-          }
-          // ── RESTORE local workflow fields if cloud returned zeros/blanks ──
-          const localWF = localWFMap[norm.id];
-          if (localWF) {
-            WF_FIELDS.forEach(f => {
-              // v3.42.2 - after a reversal the cloud's blank or zero is correct
-              if (norm.depositLocked && ['depositPaid','depositMethod','depositDate','depositRef','balanceDue'].includes(f)) return;
-              // v3.43.2 - the price on this device belongs to another letter of the job: do not put it back
-              if (j.priceElsewhere && ['contractPrice','contractPriceType'].includes(f)) return;
-              const lv = localWF[f];
-              const cv = norm[f];
-              const localHas = lv !== undefined && lv !== null && lv !== '' && lv !== 0;
-              const cloudHas = cv !== undefined && cv !== null && cv !== '' && cv !== 0;
-              if (localHas && !cloudHas) norm[f] = lv;
-            });
           }
           return norm;
         }).filter(isValidId),
@@ -11168,7 +11145,7 @@ async function confirmReverseDeposit() {
   const price = job.contractPrice || job.calc_final || 0;
   const amount = job.depositPaid || 0;
   const auditLine = res ? res.auditLine
-    : `[${new Date().toISOString().split('T')[0]}] Deposit of ${fmt(amount)} reversed: ${reason}${extraNote ? ': ' + extraNote : ''}${newStatus ? '. Status reset to ' + newStatus : ''}`;
+    : `[${localYmd()}] Deposit of ${fmt(amount)} reversed: ${reason}${extraNote ? ': ' + extraNote : ''}${newStatus ? '. Status reset to ' + newStatus : ''}`;
   const openForm = curIdx === idx;
   const existingNotes = String((openForm ? val('internalNotes') : job.internalNotes) || '').trim();
   if (auditLine) job.internalNotes = existingNotes ? existingNotes + '\n' + auditLine : auditLine;
@@ -11566,30 +11543,7 @@ async function openInvoice() {
       const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.jobId || job.id.split('-')[0], estimateId: job.id } });
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
-        // Merge fresh workflow fields into local record
-        ['contractPrice','contractPriceType','depositType','depositRequired',
-         'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-         'payments','totalPaid','balanceDue_calc'].forEach(f => {
-          const v = norm[f];
-          if (f === 'payments') {
-            job[f] = Array.isArray(v) ? v : [];
-            if (curIdx >= 0) jobs[curIdx][f] = job[f];
-            return;
-          }
-          if (v !== undefined && v !== null && v !== '') {
-            // For numeric fields: prefer server value if > 0, keep local if server is 0
-            // v3.20.4 — except balanceDue/balanceDue_calc, whose one legitimate
-            // zero ("paid in full") this same guard was blocking forever, which
-            // is why a fully-paid job kept showing its old, pre-final-payment
-            // balance here and on the Invoice/Deposit Receipt screens.
-            if (typeof v === 'number' || !isNaN(Number(v))) {
-              if (Number(v) > 0 || f === 'balanceDue' || f === 'balanceDue_calc') { job[f] = v; if (curIdx >= 0) jobs[curIdx][f] = v; }
-              // else keep local value (server has 0 due to stale Estimates row winning merge)
-            } else {
-              job[f] = v; if (curIdx >= 0) jobs[curIdx][f] = v;
-            }
-          }
-        });
+        applyFreshJob(job, norm);
         // If server returned contractPrice=0 but we have priceType, infer from lastCalc
         if (!(job.contractPrice > 0)) {
           const pt = job.contractPriceType || '';
@@ -11643,8 +11597,8 @@ async function openInvoice() {
 
   document.getElementById('invId').value        = existingInvId;
   document.getElementById('invNum').textContent = existingInvId || 'Auto-assigned on save';
-  document.getElementById('invDate').value      = today.toISOString().split('T')[0];
-  document.getElementById('invDue').value       = due.toISOString().split('T')[0];
+  document.getElementById('invDate').value      = localYmd(today);
+  document.getElementById('invDue').value       = localYmd(due);
   // Set invoice status based on job's current payment state
   const _jobStatus = job?.propStatus || job?.['Status'] || '';
   const _jobTotalPaid = job?.totalPaid || 0;
@@ -13998,24 +13952,7 @@ async function openRecordDeposit() {
       }});
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
-        // Restore all workflow fields from sheet
-        const WF = ['contractPrice','contractPriceType','depositType','depositRequired',
-                    'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-                    'payments','totalPaid','balanceDue_calc'];
-        WF.forEach(f => {
-          const v = norm[f];
-          if (f === 'payments') {
-            job[f] = Array.isArray(v) ? v : [];
-            if (curIdx >= 0) jobs[curIdx][f] = job[f];
-            return;
-          }
-          if (v !== undefined && v !== null && v !== '') {
-            if (typeof v === 'number' ? v >= 0 : true) {
-              job[f] = v;
-              if (curIdx >= 0) jobs[curIdx][f] = v;
-            }
-          }
-        });
+        applyFreshJob(job, norm);
         persistJobs();
       }
     } catch(e) {
@@ -14055,11 +13992,12 @@ async function openRecordDeposit() {
       : 'Deposit Required';
   }
 
-  document.getElementById('dep_contract').textContent          = '$' + Math.round(contractPrice).toLocaleString();
-  document.getElementById('dep_required').textContent          = '$' + Math.round(depositRequired).toLocaleString();
-  document.getElementById('dep_balance_remaining').textContent = '$' + Math.round(balanceRemaining).toLocaleString();
+  document.getElementById('dep_contract').textContent          = payMoney(contractPrice);
+  document.getElementById('dep_required').textContent          = payMoney(depositRequired);
+  _payOwed.dep = contractPrice > 0 ? balanceRemaining : null;   // v3.43.3
   document.getElementById('dep_amount').value  = depositRequired > depositPaid ? (depositRequired - depositPaid).toFixed(2) : '';
-  document.getElementById('dep_date').value    = new Date().toISOString().split('T')[0];
+  payAfterUpdate('dep');
+  document.getElementById('dep_date').value    = localYmd();
   document.getElementById('dep_method').value  = job.depositMethod || 'Check';
   document.getElementById('dep_ref').value     = '';
 
@@ -14086,6 +14024,28 @@ async function openRecordDeposit() {
   }
 
   openM('mDeposit');
+}
+
+// v3.43.3 - the balance line in the payment windows follows the amount being typed
+const _payOwed = { dep: null, fp: null };
+function payMoney(n) { return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function payAfterUpdate(which) {
+  const owed = _payOwed[which];
+  const out  = document.getElementById(which === 'dep' ? 'dep_balance_remaining' : 'fp_after');
+  const over = document.getElementById(which + '_over');
+  const amt  = parseFloat(document.getElementById(which + '_amount').value) || 0;
+  if (owed === null) { out.textContent = '—'; over.style.display = 'none'; return; }
+  const left = Math.round((owed - amt) * 100) / 100;
+  out.textContent = payMoney(Math.max(0, left));
+  over.textContent = left < 0 ? 'Over by ' + payMoney(-left) : '';
+  over.style.display = left < 0 ? 'block' : 'none';
+}
+
+// v3.43.3 - today's date (or any date) as YYYY-MM-DD in this device's time zone.
+// toISOString() gives the UTC date, which is already tomorrow in a New York evening.
+function localYmd(d) {
+  const x = d || new Date();
+  return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
 }
 
 // v3.42.1 - send one payment and wait for the cloud to confirm it. A retry of the
@@ -14226,7 +14186,7 @@ function renderCalendar() {
 
   const firstDay  = new Date(calYear, calMonth, 1).getDay(); // 0=Sun
   const daysInMon = new Date(calYear, calMonth + 1, 0).getDate();
-  const today     = new Date().toISOString().slice(0, 10);
+  const today     = localYmd();
 
   // Build map of date → jobs scheduled
   const jobMap = {};
@@ -14347,21 +14307,7 @@ async function openScheduleJob() {
       const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.jobId || job.id.split('-')[0], estimateId: job.id } });
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
-        ['contractPrice','contractPriceType','depositType','depositRequired',
-         'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-         'scheduledDate','scheduledCrew','scheduledTime','scheduleNotes','calendarEventId',
-         'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef'].forEach(f => {
-          const v = norm[f];
-          if (v !== undefined && v !== null && v !== '') {
-            if (typeof v === 'number' || !isNaN(Number(v))) {
-              // v3.20.4 — balanceDue's one legitimate zero ("paid in full") was
-              // being blocked by this >0 guard forever; let it through.
-              if (Number(v) > 0 || f === 'balanceDue') { job[f] = v; if (curIdx >= 0) jobs[curIdx][f] = v; }
-            } else {
-              job[f] = v; if (curIdx >= 0) jobs[curIdx][f] = v;
-            }
-          }
-        });
+        applyFreshJob(job, norm);
         // Infer contractPrice from priceType + lastCalc if server returned 0
         if (!(job.contractPrice > 0)) {
           const pt = job.contractPriceType || '';
@@ -14514,7 +14460,7 @@ function confirmScheduleJob() {
         notes:             j.notes             || '',
         lostReason:        j.lostReason        || '',
         calendarEventId:   newEventId,
-      }}).then(() => calResult);
+      }}).then(r => (r && r.error) ? null : calResult);
     }).then(calResult => {
       if (calResult?.success) {
         const slotLabel = time === 'Morning' ? '8am–12pm' : time === 'Afternoon' ? '1pm–5pm' : '8am–5pm';
@@ -14607,8 +14553,7 @@ function markInProgress() {
       contractPriceType: _j.contractPriceType||'', depositType: _j.depositType||'50pct',
       depositRequired: _j.depositRequired||0, depositPaid: _j.depositPaid||0,
       depositMethod: _j.depositMethod||'', depositDate: _j.depositDate||'',
-      depositRef: _j.depositRef||'', scheduledDate: _j.scheduledDate||'',
-      scheduledCrew: _j.scheduledCrew||'', scheduleNotes: _j.scheduleNotes||'',
+      depositRef: _j.depositRef||'', 
       balanceDue: _j.balanceDue||0, notes: _j.notes||'', lostReason: _j.lostReason||'',
     }}).catch(()=>{});
   }
@@ -14740,27 +14685,7 @@ async function openRecordFinalPayment() {
       const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.jobId || job.id.split('-')[0], estimateId: job.id } });
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
-        ['contractPrice','contractPriceType','depositType','depositRequired',
-         'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-         'payments','totalPaid','balanceDue_calc'].forEach(f => {
-          const v = norm[f];
-          if (f === 'payments') {
-            job[f] = Array.isArray(v) ? v : [];
-            if (curIdx >= 0) jobs[curIdx][f] = job[f];
-            return;
-          }
-          // v3.20.6 — this excluded v === 0, the same "can never accept a
-          // legitimate zero" defect fixed elsewhere as `Number(v) > 0`, just
-          // phrased differently. balanceDue/balanceDue_calc need the
-          // exception so a job that's actually paid off doesn't get its
-          // stale nonzero balance re-applied here right before the modal
-          // that's supposed to be collecting the final payment on it.
-          if ((v !== undefined && v !== null && v !== '' && v !== 0) ||
-              f === 'balanceDue' || f === 'balanceDue_calc') {
-            job[f] = v;
-            if (curIdx >= 0) jobs[curIdx][f] = norm[f];
-          }
-        });
+        applyFreshJob(job, norm);
         persistJobs();
       }
     } catch(e) { console.warn('openRecordFinalPayment: could not refresh', e); }
@@ -14785,13 +14710,15 @@ async function openRecordFinalPayment() {
   }
 
   const priceLabel = priceType === 'Cash' ? 'Cash / Check' : 'CC / Finance';
-  document.getElementById('fp_contract').textContent     = '$' + Math.round(contractPrice).toLocaleString() + ' (' + priceLabel + ')';
+  document.getElementById('fp_contract').textContent     = payMoney(contractPrice) + ' (' + priceLabel + ')';
   document.getElementById('fp_deposit_paid').textContent = noDeposit
     ? 'None (waived)'
-    : '$' + Math.round(totalPaid).toLocaleString();
-  document.getElementById('fp_balance_due').textContent  = '$' + Math.round(balanceDue).toLocaleString();
+    : payMoney(totalPaid);
+  document.getElementById('fp_balance_due').textContent  = payMoney(balanceDue);
   document.getElementById('fp_amount').value  = balanceDue > 0 ? balanceDue.toFixed(2) : '';
-  document.getElementById('fp_date').value    = new Date().toISOString().split('T')[0];
+  _payOwed.fp = contractPrice > 0 ? balanceDue : null;   // v3.43.3
+  payAfterUpdate('fp');
+  document.getElementById('fp_date').value    = localYmd();
   document.getElementById('fp_method').value  = 'Check';
   document.getElementById('fp_ref').value     = '';
 
@@ -15228,7 +15155,7 @@ function openAddCostModal(estimateId, editId) {
     document.getElementById('costType').value   = '';
     document.getElementById('costVendor').value = '';
     document.getElementById('costDesc').value   = '';
-    document.getElementById('costDate').value   = new Date().toISOString().split('T')[0];
+    document.getElementById('costDate').value   = localYmd();
     document.getElementById('costAmount').value = '';
   }
   openM('mAddCost');
@@ -15671,6 +15598,16 @@ function duplicateEstimate() {
   dupe.balanceDue         = 0;
   dupe.scheduledDate      = '';
   dupe.scheduleNotes      = '';
+  dupe.scheduledCrew      = '';
+  dupe.scheduledTime      = '';
+  dupe.calendarEventId    = '';
+  dupe.lostReason         = '';
+  dupe.cloudStatus        = '';
+  dupe.depositLocked      = false;
+  dupe.depositReversedAt  = '';
+  dupe.payments           = [];
+  dupe.totalPaid          = 0;
+  dupe.balanceDue_calc    = 0;
   dupe.finalPaymentAmount = 0;
   dupe.finalPaymentMethod = '';
   dupe.finalPaymentDate   = '';
@@ -17483,29 +17420,7 @@ async function printInvoice() {
       const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.jobId || job.id.split('-')[0], estimateId: job.id } });
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
-        ['contractPrice','contractPriceType','depositType','depositRequired',
-         'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-         'scheduledDate','scheduledCrew','scheduleNotes',
-         'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef',
-         'payments','totalPaid','balanceDue_calc'].forEach(f => {
-          const v = norm[f];
-          if (f === 'payments') {
-            job[f] = Array.isArray(v) ? v : [];
-            if (curIdx >= 0) jobs[curIdx][f] = job[f];
-            return;
-          }
-          if (v !== undefined && v !== null && v !== '') {
-            if (typeof v === 'number' || !isNaN(Number(v))) {
-              // v3.20.4 — balanceDue/balanceDue_calc's one legitimate zero
-              // ("paid in full") was being blocked by this >0 guard forever,
-              // which is exactly why a paid-in-full job's printed Invoice kept
-              // showing its old, pre-final-payment balance.
-              if (Number(v) > 0 || f === 'balanceDue' || f === 'balanceDue_calc') { job[f] = v; if (curIdx >= 0) jobs[curIdx][f] = v; }
-            } else {
-              job[f] = v; if (curIdx >= 0) jobs[curIdx][f] = v;
-            }
-          }
-        });
+        applyFreshJob(job, norm);
         // Infer contractPrice from priceType + lastCalc if server returned 0
         if (!(job.contractPrice > 0)) {
           const pt = job.contractPriceType || '';
@@ -18299,9 +18214,10 @@ async function deleteInvoice(invId) {
 
   // ── Reset job status from 'Invoiced' → 'Ready for Invoice' ──
   if (invJobId) {
-    const jobIdx = jobs.findIndex(j =>
-      String(j.jobId || j.id.split('-')[0]) === String(invJobId)
-    );
+    // v3.44.0 - only a letter of this job that shows Invoiced is stepped back
+    const isInv = j => String(j.jobId || j.id.split('-')[0]) === String(invJobId) && j.propStatus === 'Invoiced';
+    let jobIdx = jobs.findIndex(j => isInv(j) && j.invoiceId === invId);
+    if (jobIdx < 0) jobIdx = jobs.findIndex(isInv);
     if (jobIdx >= 0) {
       const j = jobs[jobIdx];
       // Reset regardless of current local status — invoice is gone so Invoiced is wrong
@@ -18323,6 +18239,7 @@ async function deleteInvoice(invId) {
           contactUID:        j.contactUID        || '',
           custName:          j.custName          || '',
           status:            'Ready for Invoice',
+          allowStatusDowngrade: true,
           contractPrice:     j.contractPrice     || 0,
           contractPriceType: j.contractPriceType || '',
           depositType:       j.depositType       || '50pct',
