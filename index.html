@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.44.1</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.45.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2015,6 +2015,7 @@ function applyTheme(raw) {
 
   <!-- Workflow buttons — single column, in order -->
   <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+    <div id="wf_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);border:1px solid var(--orange);border-radius:var(--r);padding:6px 8px"></div>
     <button class="btn btn-a btn-sm" style="justify-content:center;width:100%" onclick="saveJob()">💾 Save</button>
     <button class="btn btn-g btn-sm" style="justify-content:center;width:100%" onclick="convertJob()">📄 Proposal</button>
     <button id="wf_send"     class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-send);color:var(--stage-text);border-color:var(--stage-send)" onclick="generateProposalLink()">📧 Send Proposal Link</button>
@@ -4204,6 +4205,7 @@ function applyTheme(raw) {
       <div id="dep_over" style="display:none;margin-top:4px;text-align:right;font-weight:700;color:var(--orange)"></div>
     </div>
     <!-- Payment history — shown when prior payments exist on this job -->
+    <div id="dep_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);margin-bottom:10px"></div>
     <div id="dep_payment_history" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;margin-bottom:12px"></div>
     <div class="mactions">
       <button class="btn" onclick="closeM('mDeposit')">Cancel</button>
@@ -4400,7 +4402,7 @@ function applyTheme(raw) {
         <span style="font-weight:700" id="fp_contract">—</span>
       </div>
       <div style="display:flex;justify-content:space-between;margin-bottom:3px">
-        <span style="color:var(--text3)">Deposit Received</span>
+        <span style="color:var(--text3)">Paid So Far</span>
         <span style="font-weight:700;color:var(--green)" id="fp_deposit_paid">—</span>
       </div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:6px;margin-top:3px">
@@ -4414,6 +4416,7 @@ function applyTheme(raw) {
       <div id="fp_over" style="display:none;margin-top:4px;text-align:right;font-weight:700;color:var(--orange)"></div>
     </div>
     <!-- Payment history — shown when prior payments exist -->
+    <div id="fp_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);margin-bottom:10px"></div>
     <div id="fp_payment_history" style="display:none;background:var(--surface2);border-radius:var(--r);padding:10px 14px;margin-bottom:12px"></div>
     <div class="mactions">
       <button class="btn" onclick="closeM('mFinalPayment')">Cancel</button>
@@ -5102,6 +5105,7 @@ function applyTheme(raw) {
     <div class="pblock" style="margin-bottom:12px">
       <div class="prow"><span>Contract Price (<span id="invPriceType">—</span>)</span><span id="invAmt" style="font-weight:700">$0</span></div>
       <div id="invPayHistoryBlock" style="display:none;border-top:1px solid var(--border2);margin-top:4px;padding-top:4px"></div>
+      <div id="inv_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);margin-bottom:10px"></div>
       <div class="prow" id="invDepositRow"><span>Deposit Paid</span><span id="invDepositPaid" style="color:var(--green)">$0</span></div>
       <div class="prow grand"><span>Balance Due</span><span id="invBalDue" style="color:var(--accent)">$0</span></div>
     </div>
@@ -6231,6 +6235,8 @@ function normalizeJob(j) {
     invoiceNumber:      s(j.invoiceNumber,      '',                       ''),
     // ── Payments sheet data (attached by Code.gs getJobs/getJob) ──
     payments:       Array.isArray(j.payments)   ? j.payments   : [],
+    unassignedCount: n(j.unassignedCount, null, 0),
+    unassignedPaid:  n(j.unassignedPaid,  null, 0),
     totalPaid:      n(j.totalPaid,      null, 0),
     balanceDue_calc:n(j.balanceDue_calc,null, 0),
     // ── Display prices (always stored as integers) ──────
@@ -10482,6 +10488,8 @@ function updateWorkflowButtons(status) {
     editAcceptBtn.style.display = earlyStage ? 'none' : '';
   }
 
+  showLoosePay('wf_paywarn', job);
+
   // Record Deposit — done if depositPaid > 0 OR depositType is 'none'
   const depositDone = (job?.depositPaid > 0) ||
                       (job?.depositType === 'none') ||
@@ -10547,7 +10555,8 @@ function applyFreshJob(job, norm) {
   ['depositType','depositRequired','depositPaid','depositMethod','depositDate','depositRef','balanceDue',
    'scheduledDate','scheduledCrew','scheduledTime','scheduleNotes','calendarEventId',
    'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef',
-   'totalPaid','balanceDue_calc','depositLocked','depositReversedAt'].forEach(f => { job[f] = norm[f]; });
+   'totalPaid','balanceDue_calc','depositLocked','depositReversedAt',
+   'unassignedCount','unassignedPaid'].forEach(f => { job[f] = norm[f]; });
   job.payments = Array.isArray(norm.payments) ? norm.payments : [];
   if (norm.contractPrice > 0) { job.contractPrice = norm.contractPrice; job.contractPriceType = norm.contractPriceType; }
   else if (norm.contractPriceType) job.contractPriceType = norm.contractPriceType;
@@ -10592,6 +10601,12 @@ async function loadCloud() {
   try {
     const res = await fetch(url + '?action=getJobs&key=' + encodeURIComponent(settings.apiKey || ''));
     const data = await res.json();
+    if (data.error || !data.jobs) {   // v3.45.0 - say so; never carry on as if the load worked
+      const why = data.error || 'No jobs returned';
+      setCloud('', 'Cloud load failed — ' + why);
+      alert('Jobs could NOT be loaded from the cloud.\n\n' + why + '\n\nWhat is on screen is the last copy saved on this device. Do not record payments until this loads.');
+      return;
+    }
     if (data.jobs) {
       // Cloud is source of truth — always replace local with cloud data
       // Local-only jobs (not yet saved to cloud) are appended after
@@ -11025,6 +11040,7 @@ function renderBoard() {
       card.innerHTML = `<div class="jcard-name"><span class="jcard-drag-handle" title="Drag to move">⠿</span><span style="font-size:10px;font-weight:700;color:var(--orange);font-family:var(--mono);margin-right:5px">${(job.id||'').split('-')[0]||''}</span>${job.custName||'Unnamed'}</div>
         <div class="jcard-meta">${job.fenceType||''}</div>
         <div class="jcard-meta">${(job.jobAddr||'').split(',')[0]}</div>
+        ${job.unassignedCount > 0 ? '<div class="jcard-meta" style="color:var(--orange);font-weight:700">⚠ Payment with no letter</div>' : ''}
         <div class="jcard-price">${job.finalPrice ? '$' + Math.round(job.finalPrice).toLocaleString() : (job.calc_final ? '$' + Math.round(job.calc_final).toLocaleString() : '—')}</div>
         ${job.driveFolder?`<div class="jcard-meta mt6"><a href="${job.driveFolder}" target="_blank" style="color:var(--blue)">📁 Drive folder</a></div>`:''}
         ${(job.depositPaid > 0 || job.depositMethod || job.depositDate || job.depositRef) ? `<button class="jcard-reverse-dep" onclick="openReverseDeposit(${idx},event)" title="Reverse deposit">↩ Reverse Deposit</button><button class="jcard-reverse-dep" style="background:var(--stage-receipt-bg);color:var(--stage-accept);border-color:var(--btn-success-border)" onclick="event.stopPropagation();openDepositReceiptForJob(jobs[${idx}])" title="View/send deposit receipt">📄 Receipt</button>` : ''}
@@ -11583,20 +11599,11 @@ async function openInvoice() {
     : priceType === 'Cash' ? (lastCalc.cash  || lastCalc.final || 0)
     :                        (lastCalc.final || 0);
   const depositType    = job?.depositType       || '50pct';
-  // Use totalPaid from Payments sheet when available — reflects all payments, not just deposit
-  const depositPaid    = job?.totalPaid > 0 ? job.totalPaid : (Number(job?.depositPaid) || 0);
-
-  // Use balanceDue_calc (from Payments sheet sum) when available — most accurate
-  let balanceDue;
-  if (job?.balanceDue_calc > 0) {
-    balanceDue = job.balanceDue_calc;
-  } else if (depositType === 'none') {
-    balanceDue = contractPrice;
-  } else if (depositPaid > 0) {
-    balanceDue = Math.max(0, contractPrice - depositPaid);
-  } else {
-    balanceDue = contractPrice;
-  }
+  // v3.45.0 - this letter's own payments
+  const money       = letterMoney(job, contractPrice);
+  const depositPaid = money.paid;
+  const balanceDue  = money.balance;
+  showLoosePay('inv_paywarn', job);
 
   const noDeposit = depositType === 'none';
 
@@ -11613,10 +11620,8 @@ async function openInvoice() {
   document.getElementById('invDue').value       = localYmd(due);
   // Set invoice status based on job's current payment state
   const _jobStatus = job?.propStatus || job?.['Status'] || '';
-  const _jobTotalPaid = job?.totalPaid || 0;
-  const _jobCP = contractPrice || 0;
   let _defaultInvStatus = 'Unpaid';
-  if (_jobTotalPaid >= _jobCP && _jobCP > 0)          _defaultInvStatus = 'Paid in Full';
+  if (contractPrice > 0 && !(balanceDue > 0))         _defaultInvStatus = 'Paid in Full';
   else if (_jobStatus === 'Deposit Received' || depositPaid > 0) _defaultInvStatus = 'Deposit Received';
   // Payment method/date are pulled from the real recorded payment (Record Deposit /
   // Record Final Payment) — never typed here, so this screen can't show a status
@@ -11644,11 +11649,11 @@ async function openInvoice() {
   // Pricing section — shows what was actually accepted
   document.getElementById('invPriceType').textContent  = priceType === 'Cash' ? 'Cash / Check' : 'CC / Finance';
   document.getElementById('invAmt').textContent        = '$' + Math.round(contractPrice).toLocaleString();
-  document.getElementById('invDepositPaid').textContent = noDeposit
+  document.getElementById('invDepositPaid').textContent = noDeposit && !(depositPaid > 0)
     ? 'None'
     : '-$' + Math.round(depositPaid).toLocaleString();
   document.getElementById('invBalDue').textContent     = '$' + Math.round(balanceDue).toLocaleString();
-  document.getElementById('invDepositRow').style.display = depositType === 'none' ? 'none' : 'flex';
+  document.getElementById('invDepositRow').style.display = noDeposit && !(depositPaid > 0) ? 'none' : 'flex';
 
   // Populate payment history block from Payments sheet data
   const _payHistBlock = document.getElementById('invPayHistoryBlock');
@@ -13984,10 +13989,11 @@ async function openRecordDeposit() {
     : priceType === 'CC'   ? (lastCalc.final || 0)
     : (lastCalc.final || 0);
 
-  const depositPaid     = job.totalPaid > 0 ? job.totalPaid : (job.depositPaid || 0);
+  const money           = letterMoney(job, contractPrice);
+  const depositPaid     = money.paid;
   const depositRequired = job.depositRequired || Math.round(contractPrice * 0.5 * 100) / 100;
-  const balanceRemaining = job.balanceDue_calc > 0 ? job.balanceDue_calc
-    : Math.max(0, contractPrice - depositPaid);
+  const balanceRemaining = money.balance;
+  showLoosePay('dep_paywarn', job);
 
   // Show price type label
   const priceTypeLabel = document.getElementById('dep_price_type_label');
@@ -14038,6 +14044,54 @@ async function openRecordDeposit() {
   openM('mDeposit');
 }
 
+// v3.45.0 - money is counted by estimate letter. Every screen asks here.
+function letterMoney(job, priceOverride) {
+  const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
+  const price = Number(priceOverride) > 0 ? Number(priceOverride) : (Number(job?.contractPrice) || 0);
+  let paid = Number(job?.totalPaid) || 0;
+  // a letter with no payment rows uses its own record
+  if (!(paid > 0) && !(job?.payments || []).length) paid = (Number(job?.depositPaid) || 0) + (Number(job?.finalPaymentAmount) || 0);
+  paid = r2(paid);
+  const closed = !(paid > 0) && job?.propStatus === 'Paid in Full';
+  return { price: price, paid: paid, balance: price > 0 && !closed ? Math.max(0, r2(price - paid)) : 0 };
+}
+
+// Payments on this job number that name no letter. They are counted on no letter.
+function loosePayText(job) {
+  if (!(job && job.unassignedCount > 0)) return '';
+  const num = String(job.jobId || job.id || '').split('-')[0];
+  return '⚠ Job ' + num + ' has ' + payMoney(job.unassignedPaid) + ' in ' + job.unassignedCount +
+    ' payment(s) with no estimate letter. They are not counted on any letter.';
+}
+function showLoosePay(elId, job) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const t = loosePayText(job);
+  el.textContent = t;
+  el.style.display = t ? 'block' : 'none';
+}
+
+// The estimate letter an invoice can safely be tied to, or null. Invoices do not store a
+// letter yet, so on a job number with several letters nothing is guessed.
+function invoiceLetter(inv) {
+  if (!inv) return null;
+  const id = inv['Invoice ID'] || inv.invoiceId || '';
+  const linked = id ? jobs.filter(j => j.invoiceId === id) : [];
+  if (linked.length === 1) return linked[0];
+  const num = String(inv['Job ID'] || inv.jobId || '').split('-')[0];
+  if (!num) return null;
+  const letters = jobs.filter(j => j.id && String(j.id).split('-')[0] === num);
+  return letters.length === 1 ? letters[0] : null;
+}
+
+// Adds a payment the cloud just confirmed to this letter's list on this device.
+function noteLocalPayment(job, p) {
+  if (!p || !p.paymentId) return;
+  job.payments = Array.isArray(job.payments) ? job.payments : [];
+  if (!job.payments.some(x => x.paymentId === p.paymentId))
+    job.payments.push({ paymentId: p.paymentId, type: p.type, amount: p.amount, method: p.method, date: p.date, ref: p.ref, estimateId: job.id });
+}
+
 // v3.43.3 - the balance line in the payment windows follows the amount being typed
 const _payOwed = { dep: null, fp: null };
 function payMoney(n) { return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -14051,6 +14105,15 @@ function payAfterUpdate(which) {
   out.textContent = payMoney(Math.max(0, left));
   over.textContent = left < 0 ? 'Over by ' + payMoney(-left) : '';
   over.style.display = left < 0 ? 'block' : 'none';
+  if (which === 'fp') payFinalLabel();
+}
+// v3.45.0 - the button says whether this payment closes the letter
+function payFinalLabel() {
+  const btn = document.getElementById('fp_saveBtn');
+  if (!btn || _payBusy) return;
+  const amt = parseFloat(document.getElementById('fp_amount').value) || 0;
+  const short = _payOwed.fp !== null && Math.round((_payOwed.fp - amt) * 100) > 0;
+  btn.textContent = short ? 'Save Payment' : 'Save & Close Job';
 }
 
 // v3.43.3 - today's date (or any date) as YYYY-MM-DD in this device's time zone.
@@ -14096,8 +14159,9 @@ async function confirmRecordDeposit() {
   const contractPrice = job.contractPrice > 0 ? job.contractPrice
     : pt === 'Cash' ? (lastCalc.cash || 0)
     : (lastCalc.final || 0);
+  const paidBefore = letterMoney(job, contractPrice).paid;
   let depositTotal = Math.round(((job.depositPaid || 0) + amount) * 100) / 100;
-  let balance      = Math.max(0, Math.round((contractPrice - depositTotal) * 100) / 100);
+  let balance      = Math.max(0, Math.round((contractPrice - paidBefore - amount) * 100) / 100);
   let confirmed    = null;
 
   // v3.42.1 - the cloud confirms the payment BEFORE this device shows it as recorded
@@ -14136,7 +14200,9 @@ async function confirmRecordDeposit() {
   job.depositRef    = ref;
   if (!job.contractPrice && contractPrice > 0) job.contractPrice = contractPrice; // backfill if missing
   job.balanceDue    = balance;
-  if (confirmed) { job.totalPaid = confirmed.totalPaid; job.balanceDue_calc = balance; }
+  job.totalPaid       = confirmed ? confirmed.totalPaid : Math.round((paidBefore + amount) * 100) / 100;
+  job.balanceDue_calc = balance;
+  noteLocalPayment(job, confirmed);
   persistJobs();
 
   // Only touch the open form if the same estimate is still on screen
@@ -14706,25 +14772,16 @@ async function openRecordFinalPayment() {
   const contractPrice = job?.contractPrice     || lastCalc.final || 0;
   const priceType     = job?.contractPriceType || 'CC';
   const depositType   = job?.depositType       || '50pct';
-  const totalPaid     = job?.totalPaid > 0 ? job.totalPaid : (Number(job?.depositPaid) || 0);
+  const money         = letterMoney(job, contractPrice);
+  const totalPaid     = money.paid;
   const noDeposit     = depositType === 'none';
-
-  // Use balanceDue_calc from Payments sheet when available — most accurate
-  let balanceDue;
-  if (job?.balanceDue_calc > 0) {
-    balanceDue = job.balanceDue_calc;
-  } else if (depositType === 'none') {
-    balanceDue = contractPrice;
-  } else if (totalPaid > 0) {
-    balanceDue = Math.max(0, contractPrice - totalPaid);
-  } else {
-    balanceDue = contractPrice;
-  }
+  const balanceDue    = money.balance;
+  showLoosePay('fp_paywarn', job);
 
   const priceLabel = priceType === 'Cash' ? 'Cash / Check' : 'CC / Finance';
   document.getElementById('fp_contract').textContent     = payMoney(contractPrice) + ' (' + priceLabel + ')';
-  document.getElementById('fp_deposit_paid').textContent = noDeposit
-    ? 'None (waived)'
+  document.getElementById('fp_deposit_paid').textContent = noDeposit && !(totalPaid > 0)
+    ? 'None (deposit waived)'
     : payMoney(totalPaid);
   document.getElementById('fp_balance_due').textContent  = payMoney(balanceDue);
   document.getElementById('fp_amount').value  = balanceDue > 0 ? balanceDue.toFixed(2) : '';
@@ -14769,12 +14826,14 @@ async function confirmFinalPayment() {
 
   // v3.42.1 - the cloud confirms the payment BEFORE this device shows it as recorded
   const fpJob = curIdx >= 0 ? jobs[curIdx] : null;
+  const before = letterMoney(fpJob, fpJob?.contractPrice || fpJob?.calc_final || 0);
+  let confirmed = null;
   if (settings.scriptUrl && fpJob) {
     const idx = curIdx;
     const btn = document.getElementById('fp_saveBtn');
     _payBusy = true; btn.disabled = true; btn.textContent = 'Saving...';
     try {
-      await sendNewPayment(fpJob, {
+      confirmed = await sendNewPayment(fpJob, {
         contactUID:          fpJob.contactUID     || '',
         custName:            fpJob.custName       || '',
         status:              'Paid in Full',
@@ -14798,36 +14857,42 @@ async function confirmFinalPayment() {
       paymentFailedAlert(e);
       return;
     } finally {
-      _payBusy = false; btn.disabled = false; btn.textContent = 'Save & Close Job';
+      _payBusy = false; btn.disabled = false; payFinalLabel();
     }
     if (curIdx !== idx) { alert('Payment saved. Reopen that estimate to see it.'); closeM('mFinalPayment'); loadCloud(); return; }
   }
 
-  if (curIdx >= 0) {
-    jobs[curIdx].finalPaymentAmount = amount;
-    jobs[curIdx].finalPaymentMethod = method;
-    jobs[curIdx].finalPaymentDate   = date;
-    jobs[curIdx].finalPaymentRef    = ref;
-    jobs[curIdx].balanceDue         = 0;
-    // v3.20.6 — this never used to bump totalPaid/balanceDue_calc locally,
-    // only balanceDue. Any screen that calculates a live status/balance from
-    // totalPaid (Invoices tab, View Invoice) would still show the stale
-    // pre-payment number until the next full fetch from the server refreshed
-    // jobs[]. Bump both here so it's correct immediately.
-    const cpForTotal = jobs[curIdx].contractPrice || jobs[curIdx].calc_final || 0;
-    jobs[curIdx].totalPaid = cpForTotal > 0 ? cpForTotal : ((Number(jobs[curIdx].totalPaid) || 0) + amount);
-    jobs[curIdx].balanceDue_calc = 0;
+  // v3.45.0 - this letter closes only when nothing is left owing on it
+  const known = confirmed ? confirmed.balanceDue !== null : before.price > 0;
+  const left = !known ? 0 : confirmed ? confirmed.balanceDue : Math.max(0, Math.round((before.price - before.paid - amount) * 100) / 100);
+  const closes = !(left > 0);
 
-    // Update the matching invoice record so the Invoices tab stays in sync.
-    // v3.20.5 — was comparing the full estimate id ("976-Nicole-J-2026")
-    // against invoices' Job ID column, which only ever stores the numeric
-    // prefix ("976"), so that half of the match could never succeed; fixed
-    // to compare like for like. Kept as a fallback alongside invoiceId.
-    const jobId         = jobs[curIdx].jobId || jobs[curIdx].id.split('-')[0] || '';
+  if (curIdx >= 0) {
+    const j = jobs[curIdx];
+    j.finalPaymentAmount = amount;
+    j.finalPaymentMethod = method;
+    j.finalPaymentDate   = date;
+    j.finalPaymentRef    = ref;
+    j.totalPaid          = confirmed ? confirmed.totalPaid : Math.round((before.paid + amount) * 100) / 100;
+    j.balanceDue         = left;
+    j.balanceDue_calc    = left;
+    noteLocalPayment(j, confirmed);
+    persistJobs();
+  }
+
+  if (!closes) {
+    updateBadge();
+    closeM('mFinalPayment');
+    status('✓ Payment recorded — ' + payMoney(left) + ' still due');
+    showToast('✓ Payment recorded. ' + payMoney(left) + ' still due, so the job stays open.');
+    return;
+  }
+
+  if (curIdx >= 0) {
+    // Update this letter's invoice so the Invoices tab stays in sync.
     const thisInvoiceId = jobs[curIdx].invoiceId || '';
     const invIdx = invoices.findIndex(i =>
-      String(i['Job ID'] || i.jobId || '').trim() === String(jobId).trim() ||
-      (thisInvoiceId && (i['Invoice ID'] || i.invoiceId) === thisInvoiceId)
+      (thisInvoiceId && (i['Invoice ID'] || i.invoiceId) === thisInvoiceId) || invoiceLetter(i) === jobs[curIdx]
     );
     if (invIdx >= 0) {
       // Backfill Contract Price from job if missing — needed for collected KPI
@@ -15621,6 +15686,8 @@ function duplicateEstimate() {
   dupe.payments           = [];
   dupe.totalPaid          = 0;
   dupe.balanceDue_calc    = 0;
+  dupe.unassignedCount    = 0;
+  dupe.unassignedPaid     = 0;
   dupe.finalPaymentAmount = 0;
   dupe.finalPaymentMethod = '';
   dupe.finalPaymentDate   = '';
@@ -16710,11 +16777,7 @@ function renderInvoicesTab() {
 
   const VALID_STATUSES = ['Unpaid','Partial','Paid in Full','Invoiced','Overdue'];
 
-  const getLiveJob = i => {
-    const jobId = String(i['Job ID'] || i.jobId || '').split('-')[0];
-    if (!jobId) return null;
-    return jobs.find(j => String(j.jobId || (j.id||'').split('-')[0]) === jobId) || null;
-  };
+  const getLiveJob = i => invoiceLetter(i);   // v3.45.0 - never the first letter of the number
   const safeContract = i => {
     if (isManualInvoice(i)) return Number(i['Invoice Total'] ?? i['Cash Price'] ?? 0) || 0;   // v3.28.0
     // Contract price: stored on invoice first, then matching job record
@@ -16722,7 +16785,7 @@ function renderInvoicesTab() {
     if (!isNaN(cp) && cp > 0) return cp;
     const match = getLiveJob(i);
     if (match) return match.contractPrice || match.calc_final || 0;
-    return 0;
+    return Number(i['Final Price CC']) || 0;
   };
   const safeDeposit = i => {
     // Deposit paid: from invoice record or matching job
@@ -16744,9 +16807,9 @@ function renderInvoicesTab() {
     const match = getLiveJob(i);
     const cp    = safeContract(i);
     if (match && cp > 0) {
-      const paid = Number(match.totalPaid) || 0;
-      if (paid >= cp) return 'Paid in Full';
-      if (paid > 0)   return 'Partial';
+      const m = letterMoney(match, cp);
+      if (!(m.balance > 0)) return 'Paid in Full';
+      if (m.paid > 0)       return 'Partial';
     }
     const s = i['Payment Status'] || i.status || '';
     return VALID_STATUSES.includes(s) ? s : 'Unpaid';
@@ -16755,10 +16818,7 @@ function renderInvoicesTab() {
     if (isManualInvoice(i)) return Number(i['Amount Due']) || 0;   // v3.28.0
     const match = getLiveJob(i);
     const cp    = safeContract(i);
-    if (match && cp > 0) {
-      const paid = Number(match.totalPaid) || 0;
-      return Math.max(0, cp - paid);
-    }
+    if (match && cp > 0) return letterMoney(match, cp).balance;
     // No matching job — use stored value if > 0, otherwise calculate from contract - deposit
     const stored = Number(i['Amount Due'] ?? i.amountDue ?? 0);
     if (!isNaN(stored) && stored > 0) return stored;
@@ -16841,7 +16901,7 @@ function renderInvoicesTab() {
     const isOverdue = dueDate && status !== 'Paid in Full' && new Date(dueDate) < new Date();
 
     return `<tr style="border-bottom:1px solid var(--border);${isOverdue ? 'background:var(--danger-soft-bg)' : ''}">
-      <td style="padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:600">${escHtml(invId)}</td>
+      <td style="padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:600">${escHtml(invId)}${!isManualInvoice(inv) && !invoiceLetter(inv) ? '<div style="font-size:10px;color:var(--orange);font-family:inherit" title="This invoice does not name an estimate letter. The figures are the ones saved on the invoice.">letter not set</div>' : ''}</td>
       <td style="padding:10px 14px;font-weight:600">${escHtml(custName)}</td>
       <td style="padding:10px 14px;font-size:12px;color:var(--text2)">${escHtml((jobAddr).split(',')[0])}</td>
       <td style="padding:10px 14px;font-size:12px">${dateStr}</td>
@@ -16868,10 +16928,12 @@ async function viewInvoiceFromTab(invId) {
   if (isManualInvoice(inv)) { renderManualInvoiceDoc(inv); return; }   // v3.28.0
 
   // Fetch fresh job data so payments array is populated
-  const jobNum = String(inv['Job ID'] || inv.jobId || '').split('-')[0];
-  if (settings.scriptUrl && jobNum) {
+  const letter = invoiceLetter(inv);
+  delete inv._job; delete inv._payments; delete inv._totalPaid; delete inv._depositPaid; delete inv._finalPaid;
+  if (!letter) showToast('⚠ This invoice does not name an estimate letter. Showing the figures saved on the invoice.');
+  if (settings.scriptUrl && letter) {
     try {
-      const fresh = await cloudCall({ action: 'getJob', data: { jobId: jobNum } });
+      const fresh = await cloudCall({ action: 'getJob', data: { jobId: letter.id, estimateId: letter.id } });
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
         // Attach payments and financials from fresh job onto the invoice object
@@ -16903,8 +16965,7 @@ function renderInvoiceFromRecord(inv) {
   // Resolve job number and matching job object first — needed for city/scope/deposit below
   // Priority: freshly fetched job (inv._job) > local jobs array > null
   const jobNum      = String(inv['Job ID']  || inv.jobId || '').split('-')[0];
-  const _invJobObj  = inv._job
-                    || ((typeof jobs !== 'undefined') ? jobs.find(j => (j.jobId || (j.id||'').split('-')[0]) === jobNum) : null);
+  const _invJobObj  = inv._job || invoiceLetter(inv);
 
   const custName    = inv['Customer Name'] || inv.custName    || '-';
   const jobAddr     = inv['Job Address']   || inv.jobAddr     || '';
@@ -16928,7 +16989,7 @@ function renderInvoiceFromRecord(inv) {
   const _ccPrice        = Number(inv['Final Price CC'])  || Number(inv['Contract Price']) || inv.contractPrice || 0;
   const _cashPrice      = Number(inv['Cash Price'])      || Number(inv['Contract Price']) || inv.contractPrice || 0;
   // Always prefer cash as primary display price; fall back to CC if cash not stored
-  const contractPrice   = (_cashPrice || _ccPrice);
+  const contractPrice   = Number(_invJobObj?.contractPrice) > 0 ? Number(_invJobObj.contractPrice) : (_cashPrice || _ccPrice);
 
   // Deposit — sheet stores it in Deposit Paid or fall back to totalPaid from job
   // depositPaid for the summary row = actual deposit only (not total paid)
@@ -16950,14 +17011,15 @@ function renderInvoiceFromRecord(inv) {
   // same job total whenever a matching job is available — the sheet-synced
   // fields are now only a fallback for an invoice whose job no longer
   // exists locally (e.g. the job was later deleted).
-  const _liveTotalPaid = Number(_invJobObj?.totalPaid) || 0;
+  const _live = letterMoney(_invJobObj, contractPrice);
+  const _liveTotalPaid = _live.paid;
   let status, balanceDue;
-  if (_invJobObj && contractPrice > 0 && _liveTotalPaid >= contractPrice) {
+  if (_invJobObj && contractPrice > 0 && !(_live.balance > 0)) {
     status     = 'Paid in Full';
     balanceDue = 0;
   } else if (_invJobObj && contractPrice > 0) {
     status     = _liveTotalPaid > 0 ? 'Deposit Received' : (inv['Payment Status'] || inv.status || 'Unpaid');
-    balanceDue = Math.max(0, contractPrice - _liveTotalPaid);
+    balanceDue = _live.balance;
   } else {
     // No matching job to calculate from — fall back to whatever was last
     // synced onto the invoice record itself.
@@ -17452,14 +17514,11 @@ async function printInvoice() {
   const contractPrice = _invContractPrice > 0 ? _invContractPrice : (job?.contractPrice || lastCalc.final || 0);
   const priceType     = _invPriceType     || job?.contractPriceType || 'CC';
   const depositType   = _invDepositType   || job?.depositType       || '50pct';
-  // Use totalPaid from Payments sheet when available
-  const depositPaid   = job?.totalPaid > 0 ? job.totalPaid
-    : (_invDepositPaid > 0 ? _invDepositPaid : (Number(job?.depositPaid) || 0));
+  const money         = letterMoney(job, contractPrice);
+  const depositPaid   = money.paid;
   const noDeposit     = depositType === 'none';
-  // Use balanceDue_calc from Payments sheet when available
   // Always $0 if status is Paid in Full
-  const _rawBalanceDue = job?.balanceDue_calc > 0 ? job.balanceDue_calc
-    : (_invBalanceDue > 0 ? _invBalanceDue : contractPrice);
+  const _rawBalanceDue = money.balance;
   const balanceDue    = (document.getElementById('invStatus')?.value === 'Paid in Full') ? 0 : _rawBalanceDue;
 
   // Company name
@@ -17517,7 +17576,7 @@ async function printInvoice() {
   document.getElementById('inv_contractAmt').textContent = '$' + Math.round(contractPrice).toLocaleString();
   document.getElementById('inv_balDue').textContent      = '$' + Math.round(balanceDue).toLocaleString();
 
-  if (noDeposit || depositPaid === 0) {
+  if (!(depositPaid > 0)) {
     document.getElementById('inv_depositRow').style.display = 'none';
   } else {
     document.getElementById('inv_depositRow').style.display = '';
@@ -18123,15 +18182,14 @@ function openEditInvoice(invId) {
   // matching job (Record Deposit / Record Final Payment), same as Generate
   // Invoice. Never editable here; the old editable version let this record's
   // cached copy silently disagree with the real payment ledger.
-  const jobIdPrefix = inv['Job ID'] || inv.jobId || '';
-  const matchJob = jobs.find(j => j.invoiceId === invId)
-                || jobs.find(j => (j.jobId || (j.id||'').split('-')[0]) === jobIdPrefix);
+  const matchJob = invoiceLetter(inv);   // v3.45.0
 
-  const eiCP        = matchJob?.contractPrice || 0;
-  const eiTotalPaid = matchJob?.totalPaid > 0 ? matchJob.totalPaid : (Number(matchJob?.depositPaid) || 0);
+  const eiMoney     = letterMoney(matchJob);
+  const eiCP        = eiMoney.price;
+  const eiTotalPaid = eiMoney.paid;
   let eiStatus = 'Unpaid', eiPayMethod = '', eiPayDate = '';
   if (matchJob) {
-    if (eiTotalPaid >= eiCP && eiCP > 0) {
+    if (eiCP > 0 && !(eiMoney.balance > 0)) {
       eiStatus    = 'Paid in Full';
       eiPayMethod = matchJob.finalPaymentMethod || '';
       eiPayDate   = matchJob.finalPaymentDate   || '';
