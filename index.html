@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.43.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.43.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -8178,6 +8178,9 @@ function onFranchChange() {
 // just picked (the "Option C shows the Arcadia address" bug). Now it copies once
 // per job number; changing the job number copies again. Reset by newEst().
 var _autoFillPrefix = '';
+// v3.43.1 - the ID of the saved estimate that is open on the form. assembleId() must not
+// replace it with a '?' preview: the next save then went up with no ID and made a new letter.
+var _formSavedId = '';
 function assembleId() {
   const prefix = document.getElementById('jobPrefix').value.trim();
   const name   = (val('custName') || '[Name]').split(' ')[0];
@@ -8216,6 +8219,13 @@ function assembleId() {
       }
     } else if (curIdx < 0) {
       status('Job #' + prefix + ' has no estimates on this device yet — check the badge under the Job # box');
+    }
+
+    // v3.43.1 - same job number as the open saved estimate: keep its ID
+    if (curIdx >= 0 && _formSavedId && _formSavedId.split('-')[0] === prefix) {
+      document.getElementById('estId').textContent       = _formSavedId;
+      document.getElementById('idAssembled').textContent = _formSavedId;
+      return;
     }
 
     const updatedName = (val('custName') || '[Name]').split(' ')[0];
@@ -9138,6 +9148,7 @@ async function _saveJobCore(isQueuedRerun) {
         data.id   = newEstimateId;
         data.jobNo = newEstimateId;
         data.jobId = newJobId;
+        _formSavedId = newEstimateId;   // v3.43.1
         document.getElementById('estId').textContent       = newEstimateId;
         document.getElementById('idAssembled').textContent = newEstimateId;
         document.getElementById('jobNo').value             = newEstimateId;
@@ -9459,6 +9470,7 @@ function loadJobLocal(idx) {
   setVal('custChannel', g('custChannel','Channel'));
   setVal('custCampaign',g('custCampaign','Campaign'));
 
+  _formSavedId = d.id || '';   // v3.43.1
   document.getElementById('estId').textContent       = d.id || 'Enter job # to begin';  // FULL ID — used by collectData
   document.getElementById('idAssembled').textContent = d.id || '';
   updateEstStamps(d);   // v3.30.0
@@ -9505,6 +9517,7 @@ function setVal(id, val) {
 
 function newEst() {
   curIdx = -1;
+  _formSavedId = '';   // v3.43.1
   resetEstContactDirty();   // v3.27.0
   photos = [];
   docs   = [];
