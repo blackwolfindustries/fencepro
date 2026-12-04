@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.42.2</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.43.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4212,7 +4212,7 @@ function applyTheme(raw) {
     <div id="dep_successBar" style="display:none;margin-top:10px;background:linear-gradient(135deg,var(--success-dark),var(--success-dark-2));border-radius:var(--r);padding:12px 16px">
       <div style="font-size:13px;font-weight:700;color:var(--metric-cash);margin-bottom:8px">✓ Deposit recorded successfully</div>
       <div style="display:flex;gap:8px">
-        <button class="btn btn-sm" style="flex:1;background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept);justify-content:center" onclick="sendDepositReceipt()">📧 Email Receipt to Customer</button>
+        <button class="btn btn-sm" style="flex:1;background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept);justify-content:center" onclick="sendDepositReceipt()">📄 Receipt: Email or Text</button>
         <button class="btn btn-sm" style="flex:1;justify-content:center" onclick="closeM('mDeposit')">Done</button>
       </div>
     </div>
@@ -4420,23 +4420,33 @@ function applyTheme(raw) {
 
 <!-- ══ MULTI-OPTION PROPOSAL MODAL ═══════════════════════════ -->
 <div class="moverlay hidden" id="mDepositReceipt">
-  <div style="background:var(--bg);border-radius:14px;width:100%;max-width:620px;max-height:90vh;display:flex;flex-direction:column;box-shadow:var(--popup-shadow-lg)">
+  <div style="background:var(--bg);border-radius:14px;width:100%;max-width:620px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--popup-shadow-lg)">
     <!-- Header -->
     <div style="background:var(--navy);border-radius:14px 14px 0 0;padding:14px 20px;display:flex;align-items:center;gap:10px;flex-shrink:0">
       <div style="font-size:15px;font-weight:800;color:var(--panel-ink)">📄 Deposit Receipt</div>
-      <div style="margin-left:auto;display:flex;gap:8px">
-        <button class="btn btn-sm" id="drSendBtn" onclick="sendDepositReceiptEmail()" style="background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept)">📧 Send to Customer</button>
-        <button class="btn btn-sm" onclick="printDepositReceipt()" style="background:var(--panel-ink-12);color:var(--panel-ink-80);border-color:var(--panel-ink-20)">🖨 Print / PDF</button>
-        <button class="btn btn-sm" style="color:var(--panel-ink-70);background:var(--panel-ink-10);border-color:var(--panel-ink-20)" onclick="closeM('mDepositReceipt')">✕ Close</button>
+      <button class="btn btn-sm" style="margin-left:auto;color:var(--panel-ink-70);background:var(--panel-ink-10);border-color:var(--panel-ink-20)" onclick="closeM('mDepositReceipt')">✕ Close</button>
+    </div>
+    <div style="padding:12px 20px 0;flex-shrink:0;font-size:13px;color:var(--text)">
+      <select id="drPick" onchange="loadReceipt(this.value)" style="width:100%;margin-bottom:8px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:13px"></select>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn btn-sm" id="drSendBtn" onclick="sendReceiptEmail()" style="background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept)">📧 Email</button>
+        <button class="btn btn-sm" id="drTextBtn" onclick="prepareReceiptText()">💬 Text message</button>
+        <button class="btn btn-sm" id="drPrintBtn" onclick="printDepositReceipt()">🖨 Print / PDF</button>
+        <button class="btn btn-sm" id="drOffBtn" onclick="turnOffReceiptLink()" style="margin-left:auto;display:none">Turn link off</button>
+      </div>
+      <div id="drStatus" style="font-size:12px;color:var(--text3);line-height:1.6"></div>
+      <div id="drWarn" style="display:none;background:var(--notice-bg-warm);border:1px solid var(--notice-border);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px;color:var(--notice-text)"></div>
+      <div id="drTextPanel" style="display:none;margin-top:8px">
+        <textarea id="drText" rows="6" readonly style="width:100%;resize:none;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit"></textarea>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="btn btn-sm" onclick="copyReceiptText()">📋 Copy message</button>
+          <button class="btn btn-sm" id="drSmsBtn" onclick="openReceiptSms()">📱 Open in Messages</button>
+        </div>
       </div>
     </div>
-    <!-- No-email warning -->
-    <div id="drNoEmailWarn" style="display:none;background:var(--notice-bg-warm);border-bottom:1px solid var(--notice-border);padding:8px 20px;font-size:12px;color:var(--notice-text)">
-      ⚠️ No email address on file for this customer — add one before sending.
-    </div>
     <!-- Receipt preview iframe -->
-    <div style="flex:1;overflow:auto;padding:20px">
-      <iframe id="drPreviewFrame" style="width:100%;height:100%;min-height:500px;border:none;border-radius:8px" sandbox="allow-same-origin"></iframe>
+    <div style="flex:1;overflow:auto;padding:12px 20px 20px;min-height:260px">
+      <iframe id="drPreviewFrame" style="width:100%;height:100%;min-height:420px;border:none;border-radius:8px" sandbox="allow-same-origin"></iframe>
     </div>
   </div>
 </div>
@@ -15453,311 +15463,163 @@ function migrateLegacyJobCosts() {
 // DEPOSIT RECEIPT — builds HTML receipt, shows in modal with Send / Print options
 // ════════════════════════════════════════════════
 let _depositReceiptHtml  = '';
-let _depositReceiptMeta  = {};
+// v3.43.0 - receipts are built and numbered in the cloud, so the preview, the customer's
+// link and the printout are the same page.
+let _drJob = null, _drData = null, _drText = null, _drBusy = false, _drLoad = 0;
 
 // openDepositReceiptForJob — callable from job card (pass job obj) or workflow panel (no arg)
 function openDepositReceiptForJob(jobObj) {
   const job = jobObj || (curIdx >= 0 ? jobs[curIdx] : null);
   if (!job) { showToast('⚠ No job selected'); return; }
-  if (!job.depositPaid && !job.depositMethod && !job.depositDate) {
-    showToast('⚠ No deposit recorded for this job yet'); return;
-  }
-  // Always pass the job object directly — sendDepositReceipt uses jobOverride throughout,
-  // so curIdx mutation is unnecessary and races with the internal async cloud fetch.
   sendDepositReceipt(job);
 }
 
 async function sendDepositReceipt(jobOverride) {
-  let job = jobOverride || (curIdx >= 0 ? jobs[curIdx] : null);
+  const job = jobOverride || (curIdx >= 0 ? jobs[curIdx] : null);
   if (!job) return;
-  // Resolve the jobs-array index once — use this for all jobs[] writes so we're
-  // never dependent on the mutable curIdx which may change during the await below.
-  const _jobIdx = jobs.findIndex(j => j.id === job.id);
-  // Fresh fetch from server so workflow fields are never stale
-  if (settings.scriptUrl && job) {
-    try {
-      const fresh = await cloudCall({ action: 'getJob', data: { jobId: job.jobId || job.id.split('-')[0], estimateId: job.id } });
-      if (fresh?.job) {
-        const norm = normalizeJob(fresh.job);
-        ['contractPrice','contractPriceType','depositType','depositRequired',
-         'depositPaid','depositMethod','depositDate','depositRef','balanceDue',
-         'scheduledDate','scheduledCrew','scheduleNotes',
-         'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef',
-         'payments','totalPaid','balanceDue_calc'].forEach(f => {
-          const v = norm[f];
-          if (f === 'payments') {
-            job[f] = Array.isArray(v) ? v : [];
-            if (_jobIdx >= 0) jobs[_jobIdx][f] = job[f];
-            return;
-          }
-          if (v !== undefined && v !== null && v !== '') {
-            if (typeof v === 'number' || !isNaN(Number(v))) {
-              // v3.20.4 — balanceDue/balanceDue_calc's one legitimate zero
-              // ("paid in full") was being blocked by this >0 guard forever,
-              // which is exactly why a paid-in-full job's Deposit Receipt kept
-              // showing its old, pre-final-payment balance.
-              if (Number(v) > 0 || f === 'balanceDue' || f === 'balanceDue_calc') { job[f] = v; if (_jobIdx >= 0) jobs[_jobIdx][f] = v; }
-            } else {
-              job[f] = v; if (_jobIdx >= 0) jobs[_jobIdx][f] = v;
-            }
-          }
-        });
-        // Infer contractPrice from priceType + lastCalc if server returned 0
-        if (!(job.contractPrice > 0)) {
-          const pt = job.contractPriceType || '';
-          job.contractPrice = pt === 'Cash' ? (lastCalc.cash || 0)
-                            : pt === 'CC'   ? (lastCalc.final || 0)
-                            : (lastCalc.final || 0);
-          if (_jobIdx >= 0) jobs[_jobIdx].contractPrice = job.contractPrice;
-        }
-        persistJobs();
-      }
-    } catch(e) { console.warn('fresh fetch failed, using local data', e); }
-  }
-
-
-  // v3.20.0 — this receipt is for a specific job, so it should show THAT
-  // job's company (job.company), not whichever company happens to be
-  // active in the header right now.
-  const co           = COMPANIES[job.company] || COMPANIES[activeCompany] || COMPANIES.BWI || 'FencePro';
-  const coPhone      = companyPhoneFor(job.company || activeCompany || 'BWI');
-  const coEmail      = settings.companyEmail || '';
-  const coAddr       = companyAddrLine(job.company || activeCompany || 'BWI');
-  const custName     = job.custName     || 'Valued Customer';
-  const custEmail    = job.custEmail    || '';
-  const jobAddr      = job.jobAddr      || '';
-  const estId        = job.id           || '';
-  const contractPrice= job.contractPrice|| job.calc_final || 0;
-  // Use totalPaid from Payments sheet when available — reflects all payments
-  const depositPaid  = job.totalPaid > 0 ? job.totalPaid : (job.depositPaid || 0);
-  const balanceDue   = job.balanceDue_calc > 0 ? job.balanceDue_calc
-    : Math.max(0, contractPrice - depositPaid);
-  // sanitize method — if it looks like a date/ISO string, clear it
-  const rawMethod = job.depositMethod || '';
-  const method    = /^\d{4}-\d{2}/.test(rawMethod) ? '' : rawMethod;
-  const ref          = job.depositRef   || '';
-  const dateStr      = job.depositDate
-    ? new Date(job.depositDate + 'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})
-    : new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
-  const receiptNum   = 'DEP-' + (estId.split('-')[0] || Date.now().toString().slice(-6)) + '-' + Date.now().toString().slice(-4);
-
-  const fmt  = n => '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const fmtR = n => '$' + Math.round(n).toLocaleString();
-  const pctPaid = contractPrice > 0 ? Math.round((depositPaid / contractPrice) * 100) : 0;
-
-  // Pull extra fields for the professional layout
-  const jobCity      = job.jobCity  || '';
-  const jobState     = job.jobState || '';
-  const custZip      = job.custZip  || '';
-  const jobAddr2     = job.jobAddr2 || '';
-  const custCityLine = [jobCity, jobState, custZip].filter(Boolean).join(', ');
-  const priceTypeLabel = job.contractPriceType === 'Cash' ? 'Cash / Check'
-                       : job.contractPriceType === 'CC'   ? 'CC / Finance' : '';
-
-  const html = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Deposit Receipt — ${escHtml(receiptNum)}</title>
-<style>
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;color:#1a1a2e;padding:32px 16px}
-  .card{max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.12)}
-  .hdr{background:linear-gradient(135deg,#1B2B4B 0%,#0f1e35 100%);padding:24px 32px;display:flex;justify-content:space-between;align-items:flex-start}
-  .hdr-left .co{font-size:19px;font-weight:800;color:#fff;letter-spacing:-.3px;margin-bottom:5px}
-  .hdr-left .co-sub{font-size:11px;color:rgba(255,255,255,.5);line-height:1.8}
-  .hdr-right{text-align:right;flex-shrink:0;margin-left:20px}
-  .rec-label{font-size:10px;font-weight:700;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.12em;margin-bottom:5px}
-  .rec-num{font-size:13px;font-weight:700;color:#F26522;font-family:monospace;margin-bottom:3px}
-  .rec-date{font-size:12px;color:rgba(255,255,255,.5)}
-  .billto{display:flex;border-bottom:2px solid #f0f0f0}
-  .billto-col{flex:1;padding:16px 32px}
-  .billto-col:first-child{border-right:1px solid #f0f0f0}
-  .bt-label{font-size:9px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.12em;margin-bottom:5px}
-  .bt-name{font-size:14px;font-weight:700;color:#1a1a2e;margin-bottom:2px}
-  .bt-addr{font-size:12px;color:#666;line-height:1.6}
-  .body{padding:22px 32px}
-  .slabel{font-size:9px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:.12em;margin-bottom:7px;margin-top:18px}
-  .irow{display:flex;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px solid #f5f5f5;font-size:13px}
-  .irow:last-child{border-bottom:none}
-  .irow .lbl{color:#666}
-  .irow .val{font-weight:600;color:#1a1a2e;text-align:right}
-  .pblock{background:#f8f9fb;border-radius:12px;padding:16px 20px;margin:18px 0;border:1px solid #eef0f3}
-  .prow{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px}
-  .prow.total{border-top:1.5px solid #e0e0e0;margin-top:10px;padding-top:12px}
-  .prow .pl{color:#555}
-  .prow.total .pl{font-weight:700;color:#1a1a2e;font-size:15px}
-  .prow .pa{font-weight:700;font-family:monospace;font-size:13px}
-  .prow.contract .pa{color:#1a1a2e}
-  .prow.deposit .pa{color:#16A34A;font-size:15px}
-  .prow.balance .pa{color:#F26522;font-size:16px}
-  .prog-wrap{height:6px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:4px 0}
-  .prog-fill{height:100%;background:linear-gradient(90deg,#16A34A,#4ADE80);border-radius:99px}
-  .prog-lbl{font-size:11px;color:#888;text-align:right;margin-top:3px;margin-bottom:14px}
-  .cbox{background:linear-gradient(135deg,#0f2a1a,#163d26);border-radius:12px;padding:16px 20px;text-align:center;margin:18px 0}
-  .cbox .ck{font-size:30px;margin-bottom:6px}
-  .cbox .cm{font-size:14px;font-weight:700;color:#4ADE80;margin-bottom:3px}
-  .cbox .cs{font-size:12px;color:rgba(255,255,255,.4)}
-  .ftr{background:#f8f9fb;padding:14px 32px;border-top:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:16px}
-  .ftr-l{font-size:11px;color:#999;line-height:1.7}
-  .ftr-r{font-size:11px;color:#999;text-align:right;line-height:1.7;flex-shrink:0}
-  @media(max-width:520px){
-    .hdr{flex-direction:column;gap:12px}.hdr-right{text-align:left;margin-left:0}
-    .billto{flex-direction:column}.billto-col:first-child{border-right:none;border-bottom:1px solid #f0f0f0}
-    .ftr{flex-direction:column;text-align:center}.ftr-r{text-align:center}
-  }
-  @media print{body{background:#fff;padding:0}.card{box-shadow:none;border-radius:0}}
-</style>
-</head>
-<body>
-<div class="card">
-  <div class="hdr">
-    <div class="hdr-left">
-      <div class="co">${escHtml(co)}</div>
-      <div class="co-sub">${coAddr ? escHtml(coAddr) + '<br>' : ''}${coPhone ? escHtml(coPhone) : ''}${coPhone && coEmail ? '&nbsp;&nbsp;·&nbsp;&nbsp;' : ''}${coEmail ? escHtml(coEmail) : ''}</div>
-    </div>
-    <div class="hdr-right">
-      <div class="rec-label">Deposit Receipt</div>
-      <div class="rec-num">${escHtml(receiptNum)}</div>
-      <div class="rec-date">${escHtml(dateStr)}</div>
-    </div>
-  </div>
-  <div class="billto">
-    <div class="billto-col">
-      <div class="bt-label">Customer</div>
-      <div class="bt-name">${escHtml(custName)}</div>
-      ${custEmail ? `<div class="bt-addr">${escHtml(custEmail)}</div>` : ''}
-    </div>
-    <div class="billto-col">
-      <div class="bt-label">Job Address</div>
-      <div class="bt-name" style="font-size:13px">${escHtml(jobAddr || '—')}</div>
-      ${jobAddr2 ? `<div class="bt-addr">${escHtml(jobAddr2)}</div>` : ''}
-      ${custCityLine ? `<div class="bt-addr">${escHtml(custCityLine)}</div>` : ''}
-    </div>
-  </div>
-  <div class="body">
-    <div class="slabel">Transaction Details</div>
-    <div class="irow"><span class="lbl">Estimate #</span><span class="val">${escHtml(estId)}</span></div>
-    ${method ? `<div class="irow"><span class="lbl">Payment Method</span><span class="val">${escHtml(method)}${ref ? '&nbsp;·&nbsp;' + escHtml(ref) : ''}</span></div>` : ''}
-    ${priceTypeLabel ? `<div class="irow"><span class="lbl">Price Type</span><span class="val">${escHtml(priceTypeLabel)}</span></div>` : ''}
-    <div class="slabel">Payment Summary</div>
-    <div class="pblock">
-      <div class="prow contract"><span class="pl">Contract Price</span><span class="pa">${fmt(contractPrice)}</span></div>
-      ${(() => {
-        const pmts = Array.isArray(job.payments) && job.payments.length > 1 ? job.payments : null;
-        if (pmts) {
-          const rows = pmts.map(p => {
-            const d = p.date ? new Date(p.date + 'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—';
-            return `<div class="prow deposit"><span class="pl">✓ ${p.type.charAt(0).toUpperCase()+p.type.slice(1)} — ${d}${p.method?' · '+escHtml(p.method):''}</span><span class="pa">${fmt(p.amount)}</span></div>`;
-          }).join('');
-          return rows + `<div class="prow" style="border-top:1px dashed #ddd;margin-top:4px;padding-top:6px"><span class="pl" style="font-weight:700">Total Paid</span><span class="pa" style="color:#16A34A;font-size:14px">${fmt(depositPaid)}</span></div>`;
-        }
-        return `<div class="prow deposit"><span class="pl">✓ Deposit Received</span><span class="pa">${fmt(depositPaid)}</span></div>`;
-      })()}
-      <div class="prow balance total"><span class="pl">Balance Due on Completion</span><span class="pa">${fmt(balanceDue)}</span></div>
-    </div>
-    <div class="prog-wrap"><div class="prog-fill" style="width:${pctPaid}%"></div></div>
-    <div class="prog-lbl">${pctPaid}% paid &nbsp;·&nbsp; ${fmtR(balanceDue)} remaining</div>
-    <div class="cbox">
-      <div class="ck">✅</div>
-      <div class="cm">${depositPaid >= contractPrice ? 'Paid in Full — Thank You!' : 'Payment Confirmed — Thank You!'}</div>
-      <div class="cs">${balanceDue > 0 ? 'Balance of ' + fmt(balanceDue) + ' is due upon job completion' : 'Account paid in full'}</div>
-    </div>
-  </div>
-  <div class="ftr">
-    <div class="ftr-l"><strong>${escHtml(co)}</strong>${coAddr ? '<br>' + escHtml(coAddr) : ''}${coEmail ? '<br>' + escHtml(coEmail) : ''}</div>
-    <div class="ftr-r">${coPhone ? '<strong>' + escHtml(coPhone) + '</strong><br>' : ''}Questions? Call or reply to this email.</div>
-  </div>
-</div>
-</body>
-</html>`;
-
-  // Build plain-text fallback for email clients that strip HTML
-  const plainText =
-    co + '\n' +
-    (coAddr  ? coAddr  + '\n' : '') +
-    (coPhone ? coPhone + '\n' : '') +
-    (coEmail ? coEmail + '\n' : '') +
-    '\nDEPOSIT RECEIPT\n' +
-    '===============\n' +
-    'Receipt #: ' + receiptNum + '\n' +
-    'Date:      ' + dateStr    + '\n' +
-    'Estimate:  ' + estId      + '\n' +
-    (method ? 'Payment:   ' + method + (ref ? ' · ' + ref : '') + '\n' : '') +
-    '\nCUSTOMER\n' +
-    'Name:    ' + custName + '\n' +
-    (jobAddr      ? 'Address: ' + jobAddr      + '\n' : '') +
-    (jobAddr2     ? '         ' + jobAddr2     + '\n' : '') +
-    (custCityLine ? '         ' + custCityLine + '\n' : '') +
-    '\nPAYMENT SUMMARY\n' +
-    'Contract Price:    ' + fmt(contractPrice) + '\n' +
-    'Total Paid:        ' + fmt(depositPaid)   + '\n' +
-    'Balance Due:       ' + fmt(balanceDue)    + '\n\n' +
-    'Thank you for choosing ' + co + '!\n' +
-    (coPhone ? 'Call us: ' + coPhone + '\n' : '');
-
-  // Store for use by send/print helpers
-  _depositReceiptHtml = html;
-  _depositReceiptMeta = { custName, custEmail, receiptNum, depositPaid: fmt(depositPaid), co, coPhone, plainText };
-
-  // Show/hide no-email warning
-  const warnEl = document.getElementById('drNoEmailWarn');
-  if (warnEl) warnEl.style.display = custEmail ? 'none' : 'block';
-
-  // Inject into iframe preview
-  const frame = document.getElementById('drPreviewFrame');
-  if (frame) {
-    frame.srcdoc = html;
-  }
-
-  // Reset send button state
-  const sendBtn = document.getElementById('drSendBtn');
-  if (sendBtn) { sendBtn.textContent = '📧 Send to Customer'; sendBtn.disabled = !custEmail; sendBtn.style.opacity = custEmail ? '1' : '.4'; }
-
-  // Open the modal
+  if (!settings.scriptUrl) { alert('Receipts need the cloud connection. Configure it in Setup first.'); return; }
+  _drJob = job; _drData = null; _depositReceiptHtml = '';
+  document.getElementById('drPick').innerHTML = '';
   document.getElementById('mDepositReceipt').classList.remove('hidden');
+  await loadReceipt('');
 }
 
-async function sendDepositReceiptEmail() {
-  const { custEmail, custName, receiptNum, depositPaid, co, plainText } = _depositReceiptMeta;
-  if (!custEmail) { showToast('⚠️ No email on file for this customer'); return; }
-  if (!settings.scriptUrl) { alert('Cloud not connected — configure in Setup first'); return; }
+function _drButtons() {
+  const d = _drData, ok = !!d && !d.voided && !_drBusy;
+  const set = (id, on) => { const b = document.getElementById(id); b.disabled = !on; b.style.opacity = on ? '1' : '.4'; };
+  set('drSendBtn', ok && !!d.custEmail);
+  set('drTextBtn', ok);
+  set('drPrintBtn', !!d);
+  const off = document.getElementById('drOffBtn');
+  off.style.display = d && d.link.state === 'active' ? '' : 'none';
+  off.disabled = _drBusy;
+}
 
-  const btn = document.getElementById('drSendBtn');
-  if (btn) { btn.textContent = '⏳ Sending...'; btn.disabled = true; }
-
-  const subject = 'Deposit Receipt — ' + co + ' · ' + depositPaid + ' Received';
-
+async function loadReceipt(paymentId) {
+  const job = _drJob;
+  if (!job) return;
+  const mine = ++_drLoad;
+  _drData = null; _drText = null; _depositReceiptHtml = '';
+  document.getElementById('drTextPanel').style.display = 'none';
+  document.getElementById('drWarn').style.display = 'none';
+  document.getElementById('drStatus').textContent = 'Loading receipt...';
+  document.getElementById('drPreviewFrame').srcdoc = '';
+  _drButtons();
+  let d;
   try {
-    if (!_depositReceiptHtml) {
-      showToast('⚠️ Receipt HTML missing — please close and reopen the receipt first');
-      if (btn) { btn.textContent = '📧 Send to Customer'; btn.disabled = false; }
-      return;
-    }
-    const res = await cloudCall({
-      action: 'sendProposalEmail',
-      data: {
-        to:       custEmail,
-        subject:  subject,
-        htmlBody: _depositReceiptHtml,
-        textBody: plainText,
-        custName: custName
-      }
-    });
-    if (res.success) {
-      if (btn) { btn.textContent = '✅ Sent!'; btn.style.background = 'var(--success-pressed)'; }
-      showToast('✅ Receipt sent to ' + custEmail);
-    } else {
-      throw new Error(res.error || 'Send failed');
-    }
-  } catch(e) {
-    alert('Send failed: ' + e.message);
-    if (btn) { btn.textContent = '📧 Send to Customer'; btn.disabled = false; }
+    d = await cloudCall({ action: 'getReceipt', data: { jobId: String(job.jobId || job.id.split('-')[0]), estimateId: job.id, paymentId } });
+    if (!d || d.error || !d.html) throw new Error((d && d.error) || 'No reply. Check that Code26 is deployed.');
+  } catch (e) {
+    if (mine === _drLoad) document.getElementById('drStatus').textContent = e.message;
+    return;
   }
+  if (mine !== _drLoad) return;   // a newer request replaced this one
+  _drData = d; _depositReceiptHtml = d.html;
+  const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  const pick = document.getElementById('drPick');
+  pick.innerHTML = '';
+  d.deposits.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.paymentId;
+    o.textContent = `${p.number} · ${money(p.amount)} · ${p.date || 'no date'}${p.method ? ' · ' + p.method : ''}${p.voided ? ' · REVERSED' : ''}`;
+    pick.appendChild(o);
+  });
+  pick.value = d.paymentId;
+
+  const when = t => t ? new Date(t).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+  const l = d.link;
+  const lines = [];
+  if (d.voided) lines.push('This deposit was reversed. Its link shows VOIDED and it cannot be sent.');
+  else if (!d.custEmail) lines.push('No email address on this estimate. Add one and save to email the receipt.');
+  lines.push(l.sentCount ? `Sent ${l.sentCount} time${l.sentCount > 1 ? 's' : ''}, last by ${l.lastSentVia.toLowerCase()} on ${when(l.lastSentAt)}.` : 'Not sent yet.');
+  lines.push(l.openCount ? `Link opened ${l.openCount} time${l.openCount > 1 ? 's' : ''}. First ${when(l.firstOpenedAt)}, last ${when(l.lastOpenedAt)}.` : 'Link not opened yet.');
+  if (l.state === 'active') lines.push('Link works until ' + when(l.expiresAt) + '.');
+  if (l.state === 'expired') lines.push('The last link has expired. Sending again makes a new one.');
+  if (l.state === 'off') lines.push('The link is turned off. Sending again makes a new one.');
+  const st = document.getElementById('drStatus');
+  st.innerHTML = '';
+  lines.forEach(t => { const div = document.createElement('div'); div.textContent = t; st.appendChild(div); });
+  const warn = document.getElementById('drWarn');
+  warn.textContent = d.warnings.join(' ');
+  warn.style.display = d.warnings.length ? 'block' : 'none';
+  document.getElementById('drPreviewFrame').srcdoc = d.html;
+  _drButtons();
+}
+
+async function _drCall(action, data) {
+  const res = await cloudCall({ action, data });
+  if (!res || res.error || !res.success) throw new Error((res && res.error) || 'No reply from the cloud');
+  return res;
+}
+const _drIds = () => ({ jobId: String(_drJob.jobId || _drJob.id.split('-')[0]), estimateId: _drJob.id, paymentId: _drData.paymentId });
+
+async function sendReceiptEmail() {
+  if (_drBusy || !_drData) return;
+  const { number, custEmail } = _drData, ids = _drIds();
+  if (!confirm('Email receipt ' + number + ' to ' + custEmail + '?')) return;
+  const btn = document.getElementById('drSendBtn');
+  _drBusy = true; btn.textContent = '⏳ Sending...'; _drButtons();
+  let failed = '';
+  try { const r = await _drCall('emailReceipt', ids); showToast('✅ Receipt sent to ' + r.sentTo); }
+  catch (e) { failed = e.message; }
+  _drBusy = false; btn.textContent = '📧 Email';
+  if (failed) alert('The email was NOT confirmed as sent.\n\n' + failed + '\n\nCheck your Gmail Sent folder before sending again.');
+  await loadReceipt(ids.paymentId);
+}
+
+async function prepareReceiptText() {
+  if (_drBusy || !_drData) return;
+  const ids = _drIds();
+  _drBusy = true; _drButtons();
+  try {
+    const r = await _drCall('prepareReceiptText', ids);
+    _drText = Object.assign({ marked: false }, r);
+    document.getElementById('drText').value = r.message;
+    document.getElementById('drSmsBtn').style.display = r.phone ? '' : 'none';
+    document.getElementById('drTextPanel').style.display = 'block';
+  } catch (e) { alert('Could not create the link.\n\n' + e.message); }
+  _drBusy = false; _drButtons();
+}
+
+async function _drMarkTexted() {
+  const t = _drText;
+  if (!t || t.marked) return;
+  t.marked = true;
+  try {
+    await _drCall('markReceiptTexted', { token: t.token });
+    document.getElementById('drStatus').firstChild.textContent = 'Text copied or opened just now. Reopen the receipt to see updated tracking.';
+    document.getElementById('drOffBtn').style.display = '';
+  } catch (e) { t.marked = false; showToast('⚠️ Could not record the send: ' + e.message); }
+}
+
+async function copyReceiptText() {
+  const box = document.getElementById('drText');
+  try { await navigator.clipboard.writeText(box.value); }
+  catch (e) { box.focus(); box.select(); box.setSelectionRange(0, 99999); if (!document.execCommand('copy')) { showToast('⚠️ Select the message and copy it'); return; } }
+  showToast('📋 Message copied. Paste it into a text to your customer.');
+  _drMarkTexted();
+}
+
+function openReceiptSms() {
+  if (!_drText) return;
+  const to = String(_drText.phone || '').replace(/[^0-9+]/g, '');
+  _drMarkTexted();
+  window.location.href = 'sms:' + to + '?&body=' + encodeURIComponent(_drText.message);
+}
+
+async function turnOffReceiptLink() {
+  if (_drBusy || !_drData) return;
+  const ids = _drIds();
+  if (!confirm('Turn off the link for receipt ' + _drData.number + '?\n\nThe customer will no longer be able to open it.')) return;
+  _drBusy = true; _drButtons();
+  try { await _drCall('turnOffReceiptLink', ids); showToast('Link turned off'); }
+  catch (e) { alert('The link was NOT turned off.\n\n' + e.message); }
+  _drBusy = false;
+  await loadReceipt(ids.paymentId);
 }
 
 function printDepositReceipt() {
+  if (!_depositReceiptHtml) return;
   // Open in new tab for print/save-as-PDF — user-initiated so no popup blocker
   const win = window.open('', '_blank');
   if (win) {
