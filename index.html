@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.46.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.47.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2017,8 +2017,7 @@ function applyTheme(raw) {
   <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
     <div id="wf_void" style="display:none;border:2px solid var(--red);border-radius:var(--r);padding:8px">
       <div id="wf_void_text" style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px"></div>
-      <button class="btn btn-sm" style="justify-content:center;width:100%" onclick="restoreCurrentLetter()">Restore This Letter</button>
-      <button class="btn btn-sm" id="wf_void_rev" style="justify-content:center;width:100%;margin-top:6px" onclick="openReverseDeposit(curIdx,event)">Reverse Deposit</button>
+      <button class="btn btn-sm" style="justify-content:center;width:100%" onclick="deleteCurrentEstimate()">Delete This Letter</button>
     </div>
     <div id="wf_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);border:1px solid var(--orange);border-radius:var(--r);padding:6px 8px"></div>
     <button class="btn btn-a btn-sm" style="justify-content:center;width:100%" onclick="saveJob()">💾 Save</button>
@@ -4230,12 +4229,13 @@ function applyTheme(raw) {
 <!-- ══ SCHEDULE JOB MODAL ════════════════════════════════════ -->
 <!-- ══ DELETE ESTIMATE MODAL ══════════════════════════════ -->
 <div class="moverlay hidden" id="mDeleteEstimate">
-  <div class="mbox" style="max-width:440px">
+  <div class="mbox" style="max-width:480px;max-height:90vh;overflow:auto">
     <div class="mtitle" id="mDel_title">Delete Estimate</div>
-    <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:14px" id="mDel_summary"></div>
-    <div id="mDel_reasonWrap" style="display:none;margin-bottom:14px">
-      <label style="font-size:11px;font-weight:700">REASON FOR VOIDING</label>
-      <textarea id="mDel_reason" rows="2" style="width:100%"></textarea>
+    <div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:14px" id="mDel_summary"></div>
+    <div id="mDel_loose" style="font-size:13px;margin-bottom:14px"></div>
+    <div id="mDel_confirmWrap" style="display:none;margin-bottom:14px">
+      <label style="font-size:12px;font-weight:700" id="mDel_confirmLabel"></label>
+      <input id="mDel_confirm" type="text" maxlength="3" autocomplete="off" style="width:90px;text-transform:uppercase" oninput="delConfirmCheck()">
     </div>
     <div id="mDel_error" style="display:none;font-size:12px;font-weight:700;color:var(--red);margin-bottom:10px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -6843,6 +6843,8 @@ document.addEventListener('DOMContentLoaded', () => {
           localStorage.setItem('fp_jobCosts', JSON.stringify(costMap));
         }
 
+        purgeRemovedCosts(data.removedIds, []);   // v3.47.0
+
         // ── Process settings ──
         if (data.settings) {
           const s = data.settings;
@@ -7177,25 +7179,33 @@ let dropdownIdx = -1;
 // DELETE ESTIMATE — with eligibility check
 // ════════════════════════════════════════════════
 
-// ── DELETE OR VOID (v3.46.0) ─────────────────────
-// The cloud decides which is allowed. Nothing leaves this device until the cloud confirms.
+// ── DELETE AN ESTIMATE LETTER (v3.47.0) ─────────────────────
+// Delete removes the letter and everything tied to it. Nothing leaves this device
+// until the cloud confirms.
 let _pendingDelete = null;
 let _delBusy = false;
 
-function _delShow(title, html, goLabel, askReason) {
+function _delShow(title, html, goLabel) {
   document.getElementById('mDel_title').textContent = title;
   document.getElementById('mDel_summary').innerHTML = html;
-  document.getElementById('mDel_reasonWrap').style.display = askReason ? 'block' : 'none';
-  document.getElementById('mDel_reason').value = '';
+  document.getElementById('mDel_loose').innerHTML = '';
+  document.getElementById('mDel_confirmWrap').style.display = 'none';
+  document.getElementById('mDel_confirm').value = '';
   document.getElementById('mDel_error').style.display = 'none';
   const go = document.getElementById('mDel_go');
   go.style.display = goLabel ? '' : 'none';
   go.textContent = goLabel || '';
-  go.disabled = false;
+  go.disabled = false; go.style.opacity = '1';
 }
 function _delError(text) {
   const el = document.getElementById('mDel_error');
   el.textContent = text; el.style.display = 'block';
+}
+function delConfirmCheck() {
+  if (!_pendingDelete || _pendingDelete.mode !== 'delete') return;
+  const ok = document.getElementById('mDel_confirm').value.trim().toUpperCase() === _pendingDelete.letter.toUpperCase();
+  const go = document.getElementById('mDel_go');
+  go.disabled = !ok; go.style.opacity = ok ? '1' : '.4';
 }
 
 async function confirmAndDelete(job, jobIdx) {
@@ -7205,82 +7215,92 @@ async function confirmAndDelete(job, jobIdx) {
   const id = String(job.id || '');
   if (!id) {
     _pendingDelete = { job, mode: 'local' };
-    _delShow('Delete unsaved estimate', 'This estimate was never saved. It will be removed from this device.', 'Delete', false);
+    _delShow('Delete unsaved estimate', 'This estimate was never saved. It will be removed from this device.', 'Delete');
     return;
   }
-  if (job.propStatus === 'Void') {
-    _delShow(id + ' is voided', 'A voided letter is kept on record and cannot be deleted.', '', false);
-    return;
-  }
-  if (!settings.scriptUrl) {
-    _delShow('Cloud needed', 'Deleting or voiding needs a cloud connection. Nothing was changed.', '', false);
-    return;
-  }
-  _delShow('Checking ' + id, 'Asking the cloud what this letter has on record...', '', false);
+  if (!settings.scriptUrl) { _delShow('Cloud needed', 'Deleting needs a cloud connection. Nothing was changed.', ''); return; }
+  _delShow('Checking ' + id, 'Asking the cloud what this letter has on record...', '');
   let c;
   try { c = await cloudCall({ action: 'letterDeleteCheck', data: { estimateId: id } }); }
   catch (e) { c = { error: 'Could not reach the cloud (' + e.message + ').' }; }
   if (c.code === 'NOT_IN_CLOUD' || c.code === 'DELETED') {
     _pendingDelete = { job, mode: 'local' };
-    _delShow('Remove ' + id + ' from this device', c.code === 'DELETED' ? 'This letter was already deleted in the cloud.' : 'The cloud has no estimate ' + escHtml(id) + '. Only the copy on this device will be removed.', 'Remove', false);
+    _delShow('Remove ' + id + ' from this device', c.code === 'DELETED' ? 'This letter was already deleted in the cloud.' : 'The cloud has no estimate ' + escHtml(id) + '. Only the copy on this device will be removed.', 'Remove');
     return;
   }
-  if (!c.success) { _delShow('Nothing was changed', escHtml(c.error || 'The cloud could not check this letter. Is the new backend published?'), '', false); return; }
-  if (c.mode === 'voided') { _delShow(id + ' is voided', 'A voided letter is kept on record and cannot be deleted.', '', false); return; }
-
-  if (c.mode === 'delete') {
-    _pendingDelete = { job, mode: 'delete' };
-    _delShow('Delete ' + id,
-      'This permanently deletes <strong>' + escHtml(id) + '</strong> and everything linked to it' +
-      (c.records.length ? ': ' + escHtml(c.records.join(', ')) : '') + (c.hasEvent ? ', and its calendar event' : '') + '.' +
-      '<br><br>The letter will never be issued again' + (c.siblings.length ? '.' : ', and neither will job number ' + escHtml(id.split('-')[0]) + '.') +
-      '<br>The customer contact and Drive files stay.', 'Delete Permanently', false);
-  } else {
-    _pendingDelete = { job, mode: 'void' };
-    _delShow('Void ' + id,
-      '<strong>' + escHtml(id) + '</strong> cannot be deleted because ' + escHtml(c.reasons.join('; ')) + '.' +
-      '<br><br>Voiding keeps every record, takes it off the board and out of open and won totals, turns off its proposal, receipt and work order links, and removes its calendar event.' +
-      (c.received > 0 ? '<br><br><strong style="color:var(--red)">' + payMoney(c.received) + ' received on this letter stays on record. Voiding does not refund it.</strong>' : ''),
-      'Void This Letter', true);
+  if (!c.success || c.stamp === undefined) {
+    _delShow('Nothing was changed', escHtml(c.error || 'The cloud is still running the old backend. Publish Code34 first.'), '');
+    return;
   }
+  const lines = [];
+  if (c.paymentCount || c.received > 0) lines.push((c.paymentCount ? c.paymentCount + ' payment record(s), ' : 'Payments, ') + '<strong>' + payMoney(c.received) + '</strong> received');
+  if (c.costCount) lines.push(c.costCount + ' job cost(s), <strong>' + payMoney(c.costTotal) + '</strong>');
+  if (c.invoices.length) lines.push('Invoice ' + escHtml(c.invoices.join(', ')));
+  c.records.forEach(r => lines.push(escHtml(r)));
+  if (c.hasEvent) lines.push('Its calendar event');
+  _pendingDelete = { job, mode: 'delete', letter: c.letter, stamp: c.stamp };
+  _delShow('Delete ' + id,
+    'This deletes <strong>' + escHtml(id) + '</strong> and everything tied to it' +
+    (lines.length ? ':<ul style="margin:6px 0 6px 18px">' + lines.map(l => '<li>' + l + '</li>').join('') + '</ul>' : '.<br>') +
+    (c.history ? '<div style="color:var(--red);font-weight:700;margin-bottom:6px">This job has performance history. Deleting removes it from your margin reporting.</div>' : '') +
+    (c.received > 0 ? '<div style="color:var(--red);font-weight:700;margin-bottom:6px">Deleting does not refund the customer. If you still hold this money, record it on the new letter.</div>' : '') +
+    'The customer contact, Drive files and other letters stay. This letter is never issued again.', 'Delete Permanently');
+  if (c.loose.length) {
+    document.getElementById('mDel_loose').innerHTML =
+      '<div style="font-weight:700;margin-bottom:4px">These are on job ' + escHtml(id.split('-')[0]) + ' but do not say which letter. Tick any that belong to ' + escHtml(c.letter) + ':</div>' +
+      c.loose.map(l => '<label style="display:flex;gap:8px;align-items:center;margin:3px 0"><input type="checkbox" class="mDel_also" value="' + escHtml(l.id) + '"' +
+        (l.kind === 'invoice' && job.invoiceId === l.id ? ' checked' : '') + ' style="width:auto"> <span>' + escHtml(l.label) + ' · ' + payMoney(l.amount) + '</span></label>').join('');
+  }
+  document.getElementById('mDel_confirmLabel').textContent = 'Type ' + c.letter + ' to confirm ';
+  document.getElementById('mDel_confirmWrap').style.display = 'block';
+  delConfirmCheck();
 }
 
 async function executeDelete() {
   if (!_pendingDelete || _delBusy) return;
-  const { job, mode } = _pendingDelete;
+  const { job, mode, stamp } = _pendingDelete;
   const go = document.getElementById('mDel_go');
   if (mode === 'local') { _pendingDelete = null; closeM('mDeleteEstimate'); removeLocalEstimate(job); return; }
 
-  const reason = document.getElementById('mDel_reason').value.trim();
-  if (mode === 'void' && !reason) { _delError('Enter a reason.'); return; }
-  _delBusy = true; go.disabled = true;
+  const confirmLetter = document.getElementById('mDel_confirm').value.trim();
+  const alsoIds = [...document.querySelectorAll('#mDel_loose .mDel_also:checked')].map(c => c.value);
+  _delBusy = true; go.disabled = true; go.textContent = 'Deleting...';
   let r;
-  try {
-    r = await cloudCall(mode === 'void'
-      ? { action: 'voidLetter', data: { estimateId: job.id, reason: reason } }
-      : { action: 'deleteLetter', data: { estimateId: job.id } });
-  } catch (e) { r = { error: 'Could not reach the cloud (' + e.message + '). Reload to see whether it went through.' }; }
-  _delBusy = false; go.disabled = false;
+  try { r = await cloudCall({ action: 'deleteLetter', data: { estimateId: job.id, confirmLetter, stamp, alsoIds } }); }
+  catch (e) { r = { error: 'Could not reach the cloud (' + e.message + '). Reload to see whether it went through.' }; }
+  _delBusy = false; go.disabled = false; go.textContent = 'Delete Permanently';
   if (!r.success) { _delError(r.error || 'The cloud did not confirm. Nothing was removed from this device.'); return; }
   _pendingDelete = null;
   closeM('mDeleteEstimate');
-  const warn = (r.warnings || []).join('\n');
-  if (mode === 'delete') {
-    removeLocalEstimate(job);
-  } else {
-    const j = jobs.find(x => x.id === job.id);
-    if (j) {
-      j.propStatus = 'Void'; j.cloudStatus = 'Void';
-      j.voidedAt = r.voidedAt || new Date().toISOString(); j.voidReason = reason;
-      j.voidPreviousStatus = r.previousStatus || ''; j.calendarEventId = '';
-      persistJobs();
-      if (curIdx >= 0 && jobs[curIdx] === j) loadJobLocal(curIdx);
-      renderBoard(); renderEstList(); renderJobsList();
-    }
-    showToast(job.id + ' voided');
-  }
-  if (warn) alert(warn);
+  purgeRemovedCosts([job.id], r.removedCostIds);
+  purgeRemovedInvoices(r.removedInvoiceIds);
+  removeLocalEstimate(job);
+  if ((r.warnings || []).length) alert(r.warnings.join('\n'));
   if (settings.scriptUrl) setTimeout(() => loadCloud(), 1500);
+}
+
+// Drop this device's copies of job costs that went with a deleted letter.
+function purgeRemovedCosts(estIds, costIds) {
+  const gone = new Set(estIds || []), ids = new Set(costIds || []);
+  if (!gone.size && !ids.size) return;
+  const keep = c => !ids.has(c.id || c.costId) && !gone.has(String(c.estimateId || ''));
+  ['fp_jobCosts2', 'fp_jobCosts'].forEach(key => {
+    try {
+      const all = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!all) return;
+      Object.keys(all).forEach(k => {
+        if (gone.has(k)) { delete all[k]; return; }
+        if (all[k] && Array.isArray(all[k].costs)) all[k].costs = all[k].costs.filter(keep);
+      });
+      localStorage.setItem(key, JSON.stringify(all));
+    } catch (e) { console.warn('Could not clear deleted job costs:', e); }
+  });
+}
+function purgeRemovedInvoices(invIds) {
+  const ids = new Set(invIds || []);
+  if (!ids.size) return;
+  invoices = invoices.filter(i => !ids.has(i['Invoice ID'] || i.invoiceId));
+  localStorage.setItem('fp_invoices', JSON.stringify(invoices));
 }
 
 function removeLocalEstimate(job) {
@@ -7301,31 +7321,13 @@ function removeLocalEstimate(job) {
   showToast((job.id || 'Estimate') + ' deleted');
 }
 
-async function restoreCurrentLetter() {
-  const job = curIdx >= 0 ? jobs[curIdx] : null;
-  if (!job || job.propStatus !== 'Void' || _delBusy) return;
-  if (!confirm('Restore ' + job.id + '?\n\nIt returns to its earlier status. Links that were turned off stay off, and the calendar event is not put back.')) return;
-  _delBusy = true;
-  let r;
-  try { r = await cloudCall({ action: 'restoreLetter', data: { estimateId: job.id } }); }
-  catch (e) { r = { error: 'Could not reach the cloud (' + e.message + ').' }; }
-  _delBusy = false;
-  if (!r.success) { alert('Not restored.\n\n' + (r.error || 'The cloud did not confirm.')); return; }
-  job.propStatus = r.status; job.cloudStatus = r.status;
-  job.voidedAt = ''; job.voidReason = ''; job.voidPreviousStatus = '';
-  persistJobs();
-  loadJobLocal(jobs.indexOf(job));
-  renderBoard(); renderEstList(); renderJobsList();
-  alert(job.id + ' restored to ' + r.status + '.' + (r.hadSchedule ? '\n\nIt had an install date. Check the schedule and book the calendar again.' : ''));
-}
-
 // Letters deleted in the cloud are dropped from this device.
 function withoutRemoved(list, removed) {
   const gone = new Set(removed || []);
   return gone.size ? list.filter(j => !gone.has(String(j.id || '').trim())) : list;
 }
 
-// The estimator panel for a voided letter: say so, offer Restore, hide the workflow steps.
+// A letter voided under v3.46.0: say so, offer Delete, hide the workflow steps.
 function showVoidState(job) {
   const isVoid = !!(job && job.propStatus === 'Void');
   const box = document.getElementById('wf_void');
@@ -7340,8 +7342,7 @@ function showVoidState(job) {
   if (sel) sel.disabled = isVoid;
   if (!isVoid) return;
   document.getElementById('wf_void_text').textContent = 'VOIDED' + (job.voidedAt ? ' ' + new Date(job.voidedAt).toLocaleDateString('en-US') : '') +
-    (job.voidReason ? ': ' + job.voidReason : '') + (job.totalPaid > 0 ? ' · ' + payMoney(job.totalPaid) + ' received stays on record' : '');
-  document.getElementById('wf_void_rev').style.display = job.depositPaid > 0 ? '' : 'none';
+    (job.voidReason ? ': ' + job.voidReason : '') + '. Delete it and use a new letter.';
 }
 
 async function boardDeleteEstimate(jobIdx, event) {
@@ -7632,6 +7633,9 @@ async function loadCloudJobCosts() {
     });
     // v3.44.1 - remove damaged copies that were saved on this device without an ID
     Object.keys(merged2).forEach(k => { merged2[k] = { ...merged2[k], costs: (merged2[k].costs || []).filter(c => c.id) }; });
+    // v3.47.0 - costs deleted with a letter are not kept as "not yet synced"
+    const deadCosts = new Set(data.removedCostIds || []);
+    Object.keys(merged2).forEach(k => { merged2[k] = { ...merged2[k], costs: merged2[k].costs.filter(c => !deadCosts.has(c.id)) }; });
     localStorage.setItem('fp_jobCosts2', JSON.stringify(merged2));
 
     // Keep legacy fp_jobCosts in sync too (for any code still reading it)
@@ -8919,7 +8923,7 @@ let _saveJobQueued  = null;   // promise of the single follow-up save, if any
 
 function saveJob() {
   if (curIdx >= 0 && jobs[curIdx]?.propStatus === 'Void') {
-    showToast(jobs[curIdx].id + ' is voided. Restore it before saving changes.');
+    showToast(jobs[curIdx].id + ' is voided. Delete it and use a new letter.');
     return Promise.resolve();
   }
   if (_saveJobQueued) return _saveJobQueued;
@@ -10584,6 +10588,7 @@ async function loadCloud() {
       const liveScopeNotes    = openId ? (document.getElementById('scopeNotes')?.value    || '') : '';
 
       const cloudIds = new Set(data.jobs.map(j => String(j['Estimate ID'] || j['Job ID'] || '').trim()).filter(Boolean));
+      purgeRemovedCosts(data.removedIds, []);   // v3.47.0
       const localOnlyJobs = withoutRemoved(jobs, data.removedIds).filter(j => {
         const id = String(j.id || '').trim();
         return id && !cloudIds.has(id);
