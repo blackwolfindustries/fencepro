@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.47.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.48.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4593,7 +4593,7 @@ function applyTheme(raw) {
         <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Job Address</label><input id="ei_jobAddr" style="width:100%;box-sizing:border-box"></div>
         <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Invoice Date</label><input id="ei_invoiceDate" type="date" style="width:100%;box-sizing:border-box"></div>
         <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Due Date</label><input id="ei_dueDate" type="date" style="width:100%;box-sizing:border-box"></div>
-        <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Amount Due</label><input id="ei_amountDue" type="number" min="0" step="0.01" style="width:100%;box-sizing:border-box"></div>
+        <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Amount Due (from payments)</label><input id="ei_amountDue" type="number" readonly style="width:100%;box-sizing:border-box;opacity:.65"></div>
       </div>
       <!-- Payment status/method/date are tracked automatically from Record Deposit
            and Record Final Payment on the job — same reasoning as Generate Invoice.
@@ -4617,11 +4617,11 @@ function applyTheme(raw) {
       <input type="hidden" id="ei_status">
       <input type="hidden" id="ei_payMethod">
       <input type="hidden" id="ei_payDate">
-      <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Notes</label><textarea id="ei_notes" rows="3" style="width:100%;box-sizing:border-box;resize:vertical"></textarea></div>
+      <div><label style="font-size:11px;font-weight:700;color:var(--text2);display:block;margin-bottom:4px">Payment Instructions</label><textarea id="ei_notes" rows="3" style="width:100%;box-sizing:border-box;resize:vertical"></textarea></div>
     </div>
     <div class="mactions">
       <button class="btn" onclick="closeM('mEditInvoice')">Cancel</button>
-      <button class="btn btn-a" onclick="saveInvoiceEdit()">💾 Save Changes</button>
+      <button class="btn btn-a" id="ei_saveBtn" onclick="saveInvoiceEdit()">💾 Save Changes</button>
     </div>
   </div>
 </div>
@@ -5090,6 +5090,7 @@ function applyTheme(raw) {
       <div class="prow"><span>Contract Price (<span id="invPriceType">—</span>)</span><span id="invAmt" style="font-weight:700">$0</span></div>
       <div id="invPayHistoryBlock" style="display:none;border-top:1px solid var(--border2);margin-top:4px;padding-top:4px"></div>
       <div id="inv_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);margin-bottom:10px"></div>
+      <div id="inv_pricenote" style="display:none;font-size:11px;font-weight:700;color:var(--orange);margin-bottom:10px"></div>
       <div class="prow" id="invDepositRow"><span>Deposit Paid</span><span id="invDepositPaid" style="color:var(--green)">$0</span></div>
       <div class="prow grand"><span>Balance Due</span><span id="invBalDue" style="color:var(--accent)">$0</span></div>
     </div>
@@ -5103,7 +5104,7 @@ function applyTheme(raw) {
     <div class="mactions">
       <button class="btn" onclick="closeM('mInvoice')">Cancel</button>
       <button class="btn btn-sm" onclick="printInvoice()" style="background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--btn-primary-bg)">🖨 Print / PDF</button>
-      <button class="btn btn-a" onclick="saveInvoice()">Save to Cloud</button>
+      <button class="btn btn-a" id="inv_saveBtn" onclick="saveInvoice()">Save to Cloud</button>
     </div>
   </div>
 </div>
@@ -7027,12 +7028,10 @@ function show(id) {
         if (res?.invoices) {
           invoices = res.invoices;
           localStorage.setItem('fp_invoices', JSON.stringify(invoices));
-          auditInvoicedStatus(); // fix any jobs stuck as Invoiced with no invoice
         }
         loadInvoicesTab();
       }).catch(() => loadInvoicesTab());
     } else {
-      auditInvoicedStatus();
       loadInvoicesTab();
     }
   }
@@ -10476,7 +10475,7 @@ function updateWorkflowButtons(status) {
   mark('wf_complete', stageIdx >= STAGES.indexOf('Ready for Invoice'));
 
   // Generate Invoice — done if Invoiced or beyond, or invoiceId exists
-  mark('wf_invoice',  !!(job?.invoiceId) || stageIdx >= STAGES.indexOf('Invoiced'));
+  mark('wf_invoice',  !!ivForLetter(job) || stageIdx >= STAGES.indexOf('Invoiced'));
 
   // Record Final Payment — done if Paid in Full
   mark('wf_payment',  stageIdx >= STAGES.indexOf('Paid in Full'));
@@ -10949,47 +10948,6 @@ const SCOLS  = {
 let _dragJobIdx = null;
 
 // Checks for jobs stuck in 'Invoiced' with no matching invoice and resets them
-function auditInvoicedStatus() {
-  let changed = false;
-  jobs.forEach((j, idx) => {
-    if (j.propStatus !== 'Invoiced') return;
-    const jobId = String(j.jobId || j.id.split('-')[0]);
-    const hasInvoice = invoices.some(inv =>
-      String(inv['Job ID'] || inv.jobId || '').split('-')[0] === jobId ||
-      String(inv['Job ID'] || inv.jobId || '') === jobId
-    );
-    if (!hasInvoice) {
-      jobs[idx].propStatus = 'Ready for Invoice';
-      changed = true;
-      // If this is the open estimate, update the badge
-      if (curIdx === idx) {
-        const sel = document.getElementById('propStatus');
-        if (sel) sel.value = 'Ready for Invoice';
-        updateBadge();
-      }
-      // Sync to cloud
-      if (settings.scriptUrl) {
-        cloudCall({ action: 'updateStatus', data: {
-          jobId: jobId, estimateId: j.id || '', custName: j.custName || '',
-          contactUID: j.contactUID || '',
-          status: 'Ready for Invoice',
-          contractPrice: j.contractPrice || 0,
-          contractPriceType: j.contractPriceType || '',
-          depositType: j.depositType || '50pct',
-          depositRequired: j.depositRequired || 0,
-          depositPaid: j.depositPaid || 0,
-          depositMethod: j.depositMethod || '',
-          depositDate: j.depositDate || '',
-          depositRef: j.depositRef || '',
-          balanceDue: j.balanceDue || 0,
-          notes: j.notes || '', lostReason: j.lostReason || '',
-        }}).catch(()=>{});
-      }
-    }
-  });
-  if (changed) persistJobs();
-}
-
 function renderBoard() {
   const wrap = document.getElementById('boardWrap');
   wrap.innerHTML = '';
@@ -11559,9 +11517,23 @@ async function openInvoice() {
     }
   }
 
-  // Restore existing invoice ID if already invoiced
-  const existingInvId  = job?.invoiceId     || '';
-  const existingInvNum = job?.invoiceNumber  || '';
+  // v3.48.0 - this letter's invoice, if it has one, comes from the cloud
+  if (!settings.scriptUrl || !job.id) { alert('Save the estimate to the cloud first, then create the invoice.'); return; }
+  let saved = null;
+  try {
+    const r = await cloudCall({ action: 'getLetterInvoice', data: { estimateId: job.id } });
+    if (!r || r.error || r.invoice === undefined) throw new Error((r && r.error) || 'No answer from the cloud');
+    saved = r.invoice;
+  } catch (e) {
+    alert('The invoice window did not open.\n\n' + (e && e.message ? e.message : e));
+    return;
+  }
+  if (curIdx < 0 || jobs[curIdx] !== job) return;   // another estimate was opened meanwhile
+  const existingInvId = saved ? saved['Invoice ID'] : '';
+  job.invoiceId = existingInvId;
+  job.invoiceNumber = saved ? saved['Invoice Number'] : '';
+  _invFor = job.id;
+  _invSavedPrice = saved ? ivPrice(saved) : 0;
 
   // Pull from accepted contract — use priceType to pick correct fallback price
   const priceType     = job?.contractPriceType || 'CC';
@@ -11587,8 +11559,9 @@ async function openInvoice() {
 
   document.getElementById('invId').value        = existingInvId;
   document.getElementById('invNum').textContent = existingInvId || 'Auto-assigned on save';
-  document.getElementById('invDate').value      = localYmd(today);
-  document.getElementById('invDue').value       = localYmd(due);
+  const savedDay = k => saved ? String(saved[k] || '').split('T')[0] : '';
+  document.getElementById('invDate').value      = savedDay('Invoice Date') || localYmd(today);
+  document.getElementById('invDue').value       = savedDay('Due Date')     || localYmd(due);
   // Set invoice status based on job's current payment state
   const _jobStatus = job?.propStatus || job?.['Status'] || '';
   let _defaultInvStatus = 'Unpaid';
@@ -11655,9 +11628,14 @@ async function openInvoice() {
     }
   }
 
-  // Clear customer note field
   const noteField = document.getElementById('invCustomerNote');
-  if (noteField) noteField.value = '';
+  if (noteField) noteField.value = saved ? String(saved['Customer Note'] || '') : '';
+  const priceNote = document.getElementById('inv_pricenote');
+  const priceChanged = _invSavedPrice > 0 && Math.abs(_invSavedPrice - contractPrice) > 0.004;
+  priceNote.textContent = priceChanged
+    ? 'The saved invoice shows ' + payMoney(_invSavedPrice) + '. It keeps that price until you press Save to Cloud, which changes it to ' + payMoney(contractPrice) + '.'
+    : '';
+  priceNote.style.display = priceChanged ? 'block' : 'none';
 
   // v3.20.0 — token source switched from the single global Setup field
   // to the estimate's actually-selected company.
@@ -11666,16 +11644,22 @@ async function openInvoice() {
     { company: (CI_COMPANIES[activeCompany]||CI_COMPANIES.BWI)?.name || 'FencePro LLC',
       phone:   (CI_COMPANIES[activeCompany]||CI_COMPANIES.BWI)?.phone || '' }
   );
+  if (saved && saved['Payment Instructions']) document.getElementById('invPayNote').value = saved['Payment Instructions'];
   openM('mInvoice');
 }
 
+let _invBusy = false, _invFor = '', _invSavedPrice = 0;
 async function saveInvoice() {
+  if (_invBusy) return;
+  const job = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!job || !job.id || job.id !== _invFor) { alert('The invoice was NOT saved. Close this window and open it again.'); return; }
+  if (!settings.scriptUrl) { alert('The invoice was NOT saved. Connect to the cloud first.'); return; }
   const existingInvId = val('invId');
-  const currentJob = curIdx >= 0 ? jobs[curIdx] : null;
   const data = {
+    iv:            4,
     invoiceId:     existingInvId || '',       // blank = new, server assigns
-    jobId:         currentJob?.jobId || (val('jobNo') || val('estId')).split('-')[0] || '',
-    estimateId:    val('jobNo') || val('estId'),
+    jobId:         job.jobId || job.id.split('-')[0],
+    estimateId:    job.id,
     jobPrefix:     val('jobPrefix'),
     contactUID:    val('estContactUID') || '',
     custName:      val('custName'),
@@ -11721,48 +11705,28 @@ async function saveInvoice() {
     companyPhone:  companyPhoneFor(activeCompany),
   };
 
-  // Move status to Invoiced
-  document.getElementById('propStatus').value = 'Invoiced';
-  updateBadge();
-  await saveJob();
-
-  if (settings.scriptUrl) {
-    try {
-      const res = await cloudCall({ action: 'saveInvoice', data });
-      if (res.invoiceId) {
-        document.getElementById('invId').value       = res.invoiceId;
-        document.getElementById('invNum').textContent = res.invoiceId;
-        if (curIdx >= 0) {
-          jobs[curIdx].invoiceId     = res.invoiceId;
-          jobs[curIdx].invoiceNumber = res.invoiceNumber;
-          persistJobs();
-        }
-        // Cache in local invoices array for Invoices tab
-        const invRecord = {
-          'Invoice ID':     res.invoiceId,
-          'Job ID':         data.jobId,
-          'Customer Name':  data.custName,
-          'Job Address':    data.jobAddr,
-          'Job City':       data.jobCity       || '',
-          'Job State':      data.jobState      || '',
-          'Job Zip':        data.jobZip        || '',
-          'Invoice Date':   data.invoiceDate,
-          'Due Date':       data.dueDate,
-          'Amount Due':     data.amountDue,
-          'Contract Price': data.finalPrice,
-          'Payment Status': data.status || 'Unpaid',
-          'Contract Price Type': data.contractPriceType || '',
-          'Customer Note':  data.customerNote  || ''
-        };
-        invoices = invoices.filter(i => (i['Invoice ID']||i.invoiceId) !== res.invoiceId);
-        invoices.unshift(invRecord);
-        localStorage.setItem('fp_invoices', JSON.stringify(invoices));
-        status('Invoice ' + res.invoiceId + ' saved ✓');
-      }
-    } catch(e) { status('Invoice saved locally'); }
+  const btn = document.getElementById('inv_saveBtn');
+  _invBusy = true; btn.disabled = true; btn.textContent = 'Saving...';
+  let res;
+  try {
+    res = await cloudCall({ action: 'saveInvoice', data });
+    if (!res || res.error || !res.invoiceId || !res.invoice) throw new Error((res && res.error) || 'No answer from the cloud');
+  } catch (e) {
+    alert('The invoice was NOT saved.\n\n' + (e && e.message ? e.message : e) + '\n\nThis window stays open. Try Save again.');
+    return;
+  } finally {
+    _invBusy = false; btn.disabled = false; btn.textContent = 'Save to Cloud';
   }
-
+  ivStore(res.invoice);
+  job.invoiceId     = res.invoiceId;
+  job.invoiceNumber = res.invoiceNumber;
+  persistJobs();
+  if (res.letterStatus === 'Invoiced') ivApplyStatus(job, 'Invoiced');
+  else updateBadge();
   closeM('mInvoice');
+  status('Invoice ' + res.invoiceId + ' saved ✓');
+  showToast('✓ Invoice ' + res.invoiceId + ' saved');
+  if (res.warning) alert(res.warning);
 }
 
 // ════════════════════════════════════════════════
@@ -14044,15 +14008,43 @@ function showLoosePay(elId, job) {
 
 // The estimate letter an invoice can safely be tied to, or null. Invoices do not store a
 // letter yet, so on a job number with several letters nothing is guessed.
-function invoiceLetter(inv) {
-  if (!inv) return null;
-  const id = inv['Invoice ID'] || inv.invoiceId || '';
-  const linked = id ? jobs.filter(j => j.invoiceId === id) : [];
-  if (linked.length === 1) return linked[0];
+// v3.48.0 - an invoice belongs to the estimate letter it names. The cloud says which.
+function invoiceLetterId(inv) {
+  if (!inv || isManualInvoice(inv)) return '';
+  const named = String(inv['Estimate ID'] || '').trim();
+  if (named || settings.scriptUrl) return named;
   const num = String(inv['Job ID'] || inv.jobId || '').split('-')[0];
-  if (!num) return null;
-  const letters = jobs.filter(j => j.id && String(j.id).split('-')[0] === num);
-  return letters.length === 1 ? letters[0] : null;
+  const letters = num ? jobs.filter(j => j.id && String(j.id).split('-')[0] === num) : [];
+  return letters.length === 1 ? letters[0].id : '';
+}
+function invoiceLetter(inv) {
+  const id = invoiceLetterId(inv);
+  return id ? (jobs.find(j => j.id === id) || null) : null;
+}
+function ivForLetter(job) {
+  if (!job || !job.id) return null;
+  return invoices.find(i => invoiceLetterId(i) === job.id) || null;
+}
+// The price saved on the invoice. Older invoices that saved none use the letter's price.
+function ivPrice(inv) {
+  return Number(inv?.['Price']) || Number(inv?.['Invoice Total']) || 0;
+}
+function ivStore(record, oldId) {
+  const id = oldId || record['Invoice ID'];
+  const at = invoices.findIndex(i => (i['Invoice ID'] || i.invoiceId) === id);
+  if (at >= 0) invoices[at] = record; else invoices.unshift(record);
+  localStorage.setItem('fp_invoices', JSON.stringify(invoices));
+}
+// A status the cloud has just changed because of an invoice.
+function ivApplyStatus(job, status) {
+  if (!job || !status) return;
+  job.propStatus = status;
+  persistJobs();
+  if (curIdx >= 0 && jobs[curIdx] === job) {
+    document.getElementById('propStatus').value = status;
+    updateBadge();
+  }
+  renderBoard();
 }
 
 // Adds a payment the cloud just confirmed to this letter's list on this device.
@@ -14860,51 +14852,7 @@ async function confirmFinalPayment() {
     return;
   }
 
-  if (curIdx >= 0) {
-    // Update this letter's invoice so the Invoices tab stays in sync.
-    const thisInvoiceId = jobs[curIdx].invoiceId || '';
-    const invIdx = invoices.findIndex(i =>
-      (thisInvoiceId && (i['Invoice ID'] || i.invoiceId) === thisInvoiceId) || invoiceLetter(i) === jobs[curIdx]
-    );
-    if (invIdx >= 0) {
-      // Backfill Contract Price from job if missing — needed for collected KPI
-      if (!invoices[invIdx]['Contract Price'] && !invoices[invIdx].contractPrice) {
-        const cp = jobs[curIdx]?.contractPrice || jobs[curIdx]?.calc_final || 0;
-        invoices[invIdx]['Contract Price'] = cp;
-        invoices[invIdx].contractPrice     = cp;
-      }
-      invoices[invIdx]['Payment Status'] = 'Paid in Full';
-      invoices[invIdx]['Amount Due']     = 0;
-      invoices[invIdx]['Payment Method'] = method;
-      invoices[invIdx]['Payment Date']   = date;
-      invoices[invIdx].status            = 'Paid in Full';
-      invoices[invIdx].amountDue         = 0;
-      invoices[invIdx].paymentMethod     = method;
-      invoices[invIdx].paymentDate       = date;
-      localStorage.setItem('fp_invoices', JSON.stringify(invoices));
-    }
-
-    // v3.20.5 — fire the cloud sync unconditionally (keyed by invoiceId),
-    // not only when a matching invoice happens to already be cached in the
-    // local invoices[] array. Recording a final payment without having
-    // opened the Invoices tab first in this browser session left that
-    // array empty, so the old `if (invIdx >= 0)` gate around this call
-    // skipped the sync every single time — and separately, the backend
-    // never actually implemented this action at all (see updateInvoice()
-    // in Code.gs), so even a successful local match never actually reached
-    // the sheet either. Both are fixed now.
-    if (settings.scriptUrl && thisInvoiceId) {
-      cloudCall({ action: 'updateInvoice', data: {
-        invoiceId: thisInvoiceId, 'Invoice ID': thisInvoiceId,
-        status: 'Paid in Full', 'Payment Status': 'Paid in Full',
-        amountDue: 0, 'Amount Due': 0,
-        paymentMethod: method, 'Payment Method': method,
-        paymentDate: date, 'Payment Date': date,
-      }}).catch(() => {});
-    }
-
-    persistJobs();
-  }
+  persistJobs();
 
   document.getElementById('propStatus').value = 'Paid in Full';
   updateBadge();
@@ -16752,6 +16700,7 @@ function renderInvoicesTab() {
   const getLiveJob = i => invoiceLetter(i);   // v3.45.0 - never the first letter of the number
   const safeContract = i => {
     if (isManualInvoice(i)) return Number(i['Invoice Total'] ?? i['Cash Price'] ?? 0) || 0;   // v3.28.0
+    if (ivPrice(i) > 0) return ivPrice(i);   // v3.48.0 - the price saved on the invoice
     // Contract price: stored on invoice first, then matching job record
     let cp = Number(i['Contract Price'] ?? i.contractPrice ?? NaN);
     if (!isNaN(cp) && cp > 0) return cp;
@@ -16778,6 +16727,7 @@ function renderInvoicesTab() {
   const getStatus = i => {
     if (isVoidInv(i)) return 'Void';
     if (isManualInvoice(i)) { const ms = i['Payment Status'] || ''; return VALID_STATUSES.includes(ms) ? ms : 'Unpaid'; }   // v3.28.0
+    if (i['Paid To Date'] !== undefined) return i['Payment Status'];   // v3.48.0 - worked out by the cloud
     const match = getLiveJob(i);
     const cp    = safeContract(i);
     if (match && cp > 0) {
@@ -16791,6 +16741,7 @@ function renderInvoicesTab() {
   const safeAmt = i => {
     if (isVoidInv(i)) return 0;
     if (isManualInvoice(i)) return Number(i['Amount Due']) || 0;   // v3.28.0
+    if (i['Paid To Date'] !== undefined) return Number(i['Amount Due']) || 0;
     const match = getLiveJob(i);
     const cp    = safeContract(i);
     if (match && cp > 0) return letterMoney(match, cp).balance;
@@ -16814,6 +16765,7 @@ function renderInvoicesTab() {
       inv['Payment Method']|| inv.paymentMethod,
       inv['Notes']         || inv.notes,
       inv['Job ID']        || inv.jobId,
+      inv['Estimate ID'],
     ].some(v => String(v || '').toLowerCase().includes(q));
     return matchStatus && matchQ;
   });
@@ -16877,7 +16829,7 @@ function renderInvoicesTab() {
     const isOverdue = dueDate && status !== 'Paid in Full' && new Date(dueDate) < new Date();
 
     return `<tr style="border-bottom:1px solid var(--border);${isOverdue ? 'background:var(--danger-soft-bg)' : ''}">
-      <td style="padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:600">${escHtml(invId)}${!isManualInvoice(inv) && !invoiceLetter(inv) ? '<div style="font-size:10px;color:var(--orange);font-family:inherit" title="This invoice does not name an estimate letter. The figures are the ones saved on the invoice.">letter not set</div>' : ''}</td>
+      <td style="padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:600">${escHtml(invId)}${isManualInvoice(inv) ? '' : invoiceLetterId(inv) ? '<div style="font-size:10px;color:var(--text3);font-family:inherit">' + escHtml(invoiceLetterId(inv)) + '</div>' : '<div style="font-size:10px;color:var(--orange);font-family:inherit" title="This invoice does not name an estimate letter. The figures are the ones saved on the invoice.">no letter</div>'}</td>
       <td style="padding:10px 14px;font-weight:600">${escHtml(custName)}</td>
       <td style="padding:10px 14px;font-size:12px;color:var(--text2)">${escHtml((jobAddr).split(',')[0])}</td>
       <td style="padding:10px 14px;font-size:12px">${dateStr}</td>
@@ -16904,12 +16856,12 @@ async function viewInvoiceFromTab(invId) {
   if (isManualInvoice(inv)) { renderManualInvoiceDoc(inv); return; }   // v3.28.0
 
   // Fetch fresh job data so payments array is populated
-  const letter = invoiceLetter(inv);
+  const letterId = invoiceLetterId(inv);
   delete inv._job; delete inv._payments; delete inv._totalPaid; delete inv._depositPaid; delete inv._finalPaid;
-  if (!letter) showToast('⚠ This invoice does not name an estimate letter. Showing the figures saved on the invoice.');
-  if (settings.scriptUrl && letter) {
+  if (!letterId) showToast('⚠ This invoice does not name an estimate letter. Showing the figures saved on the invoice.');
+  if (settings.scriptUrl && letterId) {
     try {
-      const fresh = await cloudCall({ action: 'getJob', data: { jobId: letter.id, estimateId: letter.id } });
+      const fresh = await cloudCall({ action: 'getJob', data: { jobId: letterId, estimateId: letterId } });
       if (fresh?.job) {
         const norm = normalizeJob(fresh.job);
         // Attach payments and financials from fresh job onto the invoice object
@@ -16931,12 +16883,37 @@ async function viewInvoiceFromTab(invId) {
   renderInvoiceFromRecord(inv);
 }
 
+// v3.48.0 - replaces the payment lines on the invoice document. Returns true if any printed.
+function ivPayLines(list) {
+  document.querySelectorAll('#invoiceDoc .iv-pay').forEach(n => n.remove());
+  const dep = document.getElementById('inv_depositRow');
+  if (!dep || !list || !list.length) return false;
+  const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  let after = dep;
+  list.forEach(p => {
+    const label = p.type === 'deposit' ? 'Deposit' : p.type === 'final' ? 'Final Payment' : p.type === 'partial' ? 'Partial Payment' : 'Payment';
+    const day = String(p.date || '').split('T')[0].trim();
+    const dt = day ? new Date(day + 'T12:00:00') : null;
+    const when = dt && !isNaN(dt.getTime()) ? dt.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : '';
+    const sub = [when, p.method].filter(Boolean).join(' · ');
+    const tr = document.createElement('tr');
+    tr.className = 'iv-pay';
+    tr.innerHTML = '<td style="padding:4px 14px 4px 0;font-size:12px;color:#999;text-align:right">' + label +
+      (sub ? '<br><span style="font-size:10px">' + esc(sub) + '</span>' : '') + '</td>' +
+      '<td style="padding:4px 0;font-size:12px;color:#16A34A;font-weight:600;text-align:right;vertical-align:top">-$' + Math.round(Number(p.amount) || 0).toLocaleString() + '</td>';
+    dep.parentNode.insertBefore(tr, after.nextSibling);
+    after = tr;
+  });
+  return true;
+}
+
 function renderInvoiceFromRecord(inv) {
   _miResetDoc();   // v3.28.0 - clear any extra rows left by a manual invoice
+  ivPayLines([]);   // v3.48.0 - never carry another letter's payment lines over
   // Pull all data from the invoice record snapshot
-  const co          = inv.companyName  || settings.companyName || ((COMPANIES[activeCompany] || COMPANIES.BWI));
-  const coAddr      = inv.companyAddr  || settings.companyAddr  || '169 Commack Rd #1009, Commack, NY 11725';
-  const coPhone     = inv.companyPhone || settings.companyPhone || '631-275-2020';
+  const co          = inv.companyName  || inv['Company Name']    || settings.companyName || ((COMPANIES[activeCompany] || COMPANIES.BWI));
+  const coAddr      = inv.companyAddr  || inv['Company Address'] || settings.companyAddr  || '169 Commack Rd #1009, Commack, NY 11725';
+  const coPhone     = inv.companyPhone || inv['Company Phone']   || settings.companyPhone || '631-275-2020';
 
   // Resolve job number and matching job object first — needed for city/scope/deposit below
   // Priority: freshly fetched job (inv._job) > local jobs array > null
@@ -16965,11 +16942,13 @@ function renderInvoiceFromRecord(inv) {
   const _ccPrice        = Number(inv['Final Price CC'])  || Number(inv['Contract Price']) || inv.contractPrice || 0;
   const _cashPrice      = Number(inv['Cash Price'])      || Number(inv['Contract Price']) || inv.contractPrice || 0;
   // Always prefer cash as primary display price; fall back to CC if cash not stored
-  const contractPrice   = Number(_invJobObj?.contractPrice) > 0 ? Number(_invJobObj.contractPrice) : (_cashPrice || _ccPrice);
+  const contractPrice   = ivPrice(inv) > 0 ? ivPrice(inv)   // v3.48.0 - the price saved on the invoice
+                        : Number(_invJobObj?.contractPrice) > 0 ? Number(_invJobObj.contractPrice) : (_cashPrice || _ccPrice);
 
   // Deposit — sheet stores it in Deposit Paid or fall back to totalPaid from job
   // depositPaid for the summary row = actual deposit only (not total paid)
-  const depositPaid     = inv._depositPaid > 0           ? inv._depositPaid
+  const depositPaid     = inv._job                       ? (inv._depositPaid || 0)
+                        : inv._depositPaid > 0           ? inv._depositPaid
                         : inv.depositPaid  > 0           ? inv.depositPaid
                         : Number(inv['Deposit Paid']) > 0 ? Number(inv['Deposit Paid'])
                         : _invJobObj?.depositPaid         || 0;
@@ -17008,13 +16987,13 @@ function renderInvoiceFromRecord(inv) {
 
   // Payment history — prefer freshly fetched _payments attached by viewInvoiceFromTab,
   // fall back to matching job in local array
-  const _payments = Array.isArray(inv._payments) && inv._payments.length > 0
-                  ? inv._payments
+  const _payments = inv._job
+                  ? (inv._payments || [])
                   : (Array.isArray(_invJobObj?.payments) && _invJobObj.payments.length > 0
                       ? _invJobObj.payments : []);
-  const payNote         = inv.payNote || inv['Payment Instructions'] ||
+  const payNote         = inv['Payment Instructions'] || inv.payNote ||
     (coPhone ? 'Check payable to Cash or ' + co + ' · Zelle: blackwolfindustries' : '');
-  const customerNote    = inv.customerNote || inv.notes || '';
+  const customerNote    = inv['Customer Note'] || inv.customerNote || '';
   const noDeposit       = depositType === 'none';
 
   const itemDesc = projDesc ? projDesc
@@ -17063,45 +17042,14 @@ function renderInvoiceFromRecord(inv) {
   document.getElementById('inv_contractAmt').textContent = fmt(contractPrice);
   document.getElementById('inv_balDue').textContent      = fmt(balanceDue);
 
+  // v3.48.0 - each payment prints on its own line. The one-line total shows only when there are no lines.
+  const listed = ivPayLines(_payments);
   const depRow = document.getElementById('inv_depositRow');
-  if (noDeposit || depositPaid === 0) {
+  if (listed || noDeposit || depositPaid === 0) {
     if (depRow) depRow.style.display = 'none';
   } else {
     if (depRow) depRow.style.display = '';
     document.getElementById('inv_depositAmt').textContent = '-' + fmt(depositPaid);
-  }
-
-  // Payment history rows — show each payment with date, method, amount
-  const _payHistEl = document.getElementById('inv_depositRow');
-  const _payBlock  = document.getElementById('inv_payHistoryRows');
-  // Build or rebuild payment history section
-  let _existingPayBlock = document.getElementById('inv_payHistoryRows');
-  if (!_existingPayBlock) {
-    _existingPayBlock = document.createElement('div');
-    _existingPayBlock.id = 'inv_payHistoryRows';
-    _payHistEl && _payHistEl.parentNode && _payHistEl.parentNode.insertBefore(_existingPayBlock, _payHistEl.nextSibling);
-  }
-  if (_payments.length > 0) {
-    const _fmtPDate = d => {
-      if (!d) return '';
-      const _s = String(d).split('T')[0].trim();
-      const _dt = new Date(_s + 'T12:00:00');
-      return isNaN(_dt.getTime()) ? '' : _dt.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-    };
-    _existingPayBlock.innerHTML = _payments.map(p => {
-      const _lbl = p.type === 'deposit' ? 'Deposit' : p.type === 'final' ? 'Final Payment' : p.type === 'partial' ? 'Partial' : 'Payment';
-      const _dt  = _fmtPDate(p.date);
-      const _mth = p.method || '';
-      const _sub = [_dt, _mth].filter(Boolean).join(' · ');
-      return `<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;border-bottom:1px solid var(--border2)">
-        <span style="color:var(--text2)">${_lbl}${_sub ? ' <span style="opacity:.6;font-size:11px">(' + _sub + ')</span>' : ''}</span>
-        <span style="color:var(--green);font-weight:700;font-family:var(--mono)">-$${Math.round(p.amount).toLocaleString()}</span>
-      </div>`;
-    }).join('');
-    _existingPayBlock.style.display = 'block';
-  } else if (_existingPayBlock) {
-    _existingPayBlock.innerHTML = '';
-    _existingPayBlock.style.display = 'none';
   }
 
   // Payment instructions & note
@@ -17490,6 +17438,10 @@ async function printInvoice() {
   const contractPrice = _invContractPrice > 0 ? _invContractPrice : (job?.contractPrice || lastCalc.final || 0);
   const priceType     = _invPriceType     || job?.contractPriceType || 'CC';
   const depositType   = _invDepositType   || job?.depositType       || '50pct';
+  if (_invFor === job.id && _invSavedPrice > 0 && Math.abs(_invSavedPrice - contractPrice) > 0.004) {
+    alert('The saved invoice shows ' + payMoney(_invSavedPrice) + ' and this window shows ' + payMoney(contractPrice) + '.\n\nPress Save to Cloud first, then print.');
+    return;
+  }
   const money         = letterMoney(job, contractPrice);
   const depositPaid   = money.paid;
   const noDeposit     = depositType === 'none';
@@ -17552,7 +17504,9 @@ async function printInvoice() {
   document.getElementById('inv_contractAmt').textContent = '$' + Math.round(contractPrice).toLocaleString();
   document.getElementById('inv_balDue').textContent      = '$' + Math.round(balanceDue).toLocaleString();
 
-  if (!(depositPaid > 0)) {
+  _miResetDoc();   // v3.48.0 - clear rows left by a manual invoice or another letter
+  const listed = ivPayLines(job.payments || []);
+  if (listed || !(depositPaid > 0)) {
     document.getElementById('inv_depositRow').style.display = 'none';
   } else {
     document.getElementById('inv_depositRow').style.display = '';
@@ -17991,8 +17945,8 @@ async function saveManualInvoiceForm() {
         invNum = ex ? String(ex['Invoice Number']) : invoiceId.replace(/^INV-/, '');
       } else {
         let max = 4999;
-        invoices.forEach(i => { if (isManualInvoice(i)) { const n = parseInt(i['Invoice Number'], 10); if (n > max) max = n; } });
-        invNum = String(max + 1); invoiceId = 'INV-' + invNum;
+        invoices.forEach(i => { if (isManualInvoice(i)) { const n = parseInt(String(i['Invoice Number']).replace(/\D/g, ''), 10); if (n > max) max = n; } });
+        invNum = 'INV' + (max + 1); invoiceId = invNum;
       }
       record = miBuildRecord(payload, invoiceId, invNum);
     }
@@ -18112,7 +18066,7 @@ function renderManualInvoiceDoc(inv) {
     tr.innerHTML = '<td colspan="2" style="padding:6px 0 0;text-align:right;font-size:11px;font-weight:800;letter-spacing:.14em;color:#16A34A">PAID IN FULL</td>';
     balRow.parentNode.insertBefore(tr, balRow.nextSibling);
   }
-  const ph = g('inv_payHistoryRows'); if (ph) { ph.innerHTML = ''; ph.style.display = 'none'; }
+  ivPayLines([]);
 
   // Payment instructions and note
   g('inv_payNote').textContent = inv['Payment Instructions'] || '';
@@ -18160,7 +18114,7 @@ function openEditInvoice(invId) {
   // cached copy silently disagree with the real payment ledger.
   const matchJob = invoiceLetter(inv);   // v3.45.0
 
-  const eiMoney     = letterMoney(matchJob);
+  const eiMoney     = letterMoney(matchJob, ivPrice(inv) || undefined);
   const eiCP        = eiMoney.price;
   const eiTotalPaid = eiMoney.paid;
   let eiStatus = 'Unpaid', eiPayMethod = '', eiPayDate = '';
@@ -18194,130 +18148,62 @@ function openEditInvoice(invId) {
     ? new Date((String(eiPayDate).includes('T') ? eiPayDate : eiPayDate + 'T12:00:00')).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
     : '—';
 
-  document.getElementById('ei_notes').value       = inv['Notes']          || inv.notes       || '';
+  document.getElementById('ei_notes').value       = inv['Payment Instructions'] || '';
+  if (matchJob) document.getElementById('ei_amountDue').value = inv['Paid To Date'] !== undefined ? inv['Amount Due'] : eiMoney.balance;
 
   openM('mEditInvoice');
 }
 
+let _eiBusy = false;
 async function saveInvoiceEdit() {
-  if (!_editInvId) return;
-  const idx = invoices.findIndex(i => (i['Invoice ID']||i.invoiceId) === _editInvId);
-  if (idx < 0) { alert('Invoice not found'); return; }
-
-  const inv = invoices[idx];
-  inv['Customer Name']  = document.getElementById('ei_custName').value.trim();
-  inv['Job Address']    = document.getElementById('ei_jobAddr').value.trim();
-  inv['Invoice Date']   = document.getElementById('ei_invoiceDate').value;
-  inv['Due Date']       = document.getElementById('ei_dueDate').value;
-  inv['Amount Due']     = parseFloat(document.getElementById('ei_amountDue').value) || 0;
-  inv['Payment Status'] = document.getElementById('ei_status').value;
-  inv['Payment Method'] = document.getElementById('ei_payMethod').value;
-  inv['Payment Date']   = document.getElementById('ei_payDate').value;
-  inv['Notes']          = document.getElementById('ei_notes').value.trim();
-
-  // Mirror camelCase fields too for local consistency
-  inv.custName      = inv['Customer Name'];
-  inv.jobAddr       = inv['Job Address'];
-  inv.invoiceDate   = inv['Invoice Date'];
-  inv.dueDate       = inv['Due Date'];
-  inv.amountDue     = inv['Amount Due'];
-  inv.status        = inv['Payment Status'];
-  inv.paymentMethod = inv['Payment Method'];
-  inv.paymentDate   = inv['Payment Date'];
-  inv.notes         = inv['Notes'];
-
-  invoices[idx] = inv;
-  localStorage.setItem('fp_invoices', JSON.stringify(invoices));
-
-  // Sync to cloud
+  if (!_editInvId || _eiBusy) return;
+  if (!invoices.some(i => (i['Invoice ID']||i.invoiceId) === _editInvId)) { alert('Invoice not found'); return; }
+  const v = id => document.getElementById(id).value.trim();
+  const data = { iv: 4, invoiceId: _editInvId, custName: v('ei_custName'), jobAddr: v('ei_jobAddr'),
+                 invoiceDate: v('ei_invoiceDate'), dueDate: v('ei_dueDate'), payNote: v('ei_notes') };
+  const btn = document.getElementById('ei_saveBtn');
+  _eiBusy = true; btn.disabled = true;
+  let res;
   try {
-    await cloudCall({ action: 'updateInvoice', data: inv });
-    showToast('✓ Invoice updated and synced to cloud');
-  } catch(e) {
-    showToast('✓ Invoice updated locally — cloud sync pending');
-  }
-
+    if (!settings.scriptUrl) throw new Error('Connect to the cloud first.');
+    res = await cloudCall({ action: 'updateInvoice', data });
+    if (!res || res.error || !res.invoice) throw new Error((res && res.error) || 'No answer from the cloud');
+  } catch (e) {
+    alert('The changes were NOT saved.\n\n' + (e && e.message ? e.message : e) + '\n\nThis window stays open.');
+    return;
+  } finally { _eiBusy = false; btn.disabled = false; }
+  ivStore(res.invoice, _editInvId);
   closeM('mEditInvoice');
+  showToast('✓ Invoice updated');
   loadInvoicesTab();
 }
 
 async function deleteInvoice(invId) {
-  if (!confirm('Delete invoice ' + invId + '? This cannot be undone.')) return;
-
-  // Find the job this invoice belongs to so we can reset its status
   const inv = invoices.find(i => (i['Invoice ID']||i.invoiceId) === invId);
-  const invJobId = inv ? (inv['Job ID'] || inv.jobId || '') : '';
-  // v3.28.0 - a manual invoice has no job, so the 'status reset' wording does not apply to it
-  const _delMsg = m => isManualInvoice(inv) ? m.replace(/\s*\S+\s*status reset to Ready for Invoice/, '') : m;
-
-  // Remove locally
-  invoices = invoices.filter(i => (i['Invoice ID']||i.invoiceId) !== invId);
-  localStorage.setItem('fp_invoices', JSON.stringify(invoices));
-
-  // Record deletion tombstone so re-fetches from Sheets don't resurrect it
-  const deleted = JSON.parse(localStorage.getItem('fp_deletedInvoices') || '[]');
-  if (!deleted.includes(invId)) deleted.push(invId);
-  localStorage.setItem('fp_deletedInvoices', JSON.stringify(deleted));
-
-  // ── Reset job status from 'Invoiced' → 'Ready for Invoice' ──
-  if (invJobId) {
-    // v3.44.0 - only a letter of this job that shows Invoiced is stepped back
-    const isInv = j => String(j.jobId || j.id.split('-')[0]) === String(invJobId) && j.propStatus === 'Invoiced';
-    let jobIdx = jobs.findIndex(j => isInv(j) && j.invoiceId === invId);
-    if (jobIdx < 0) jobIdx = jobs.findIndex(isInv);
-    if (jobIdx >= 0) {
-      const j = jobs[jobIdx];
-      // Reset regardless of current local status — invoice is gone so Invoiced is wrong
-      j.propStatus = 'Ready for Invoice';
-      persistJobs();
-
-      // Update the estimator status badge if this job is currently open
-      if (curIdx === jobIdx) {
-        document.getElementById('propStatus').value = 'Ready for Invoice';
-        updateBadge();
-      }
-
-      // Also update the Estimates sheet status column via saveJob
-      // (updateStatus only writes to Jobs tab — saveJob writes to both)
-      if (settings.scriptUrl) {
-        cloudCall({ action: 'updateStatus', data: {
-          jobId:             j.jobId || j.id.split('-')[0],
-          estimateId:        j.id                || '',
-          contactUID:        j.contactUID        || '',
-          custName:          j.custName          || '',
-          status:            'Ready for Invoice',
-          allowStatusDowngrade: true,
-          contractPrice:     j.contractPrice     || 0,
-          contractPriceType: j.contractPriceType || '',
-          depositType:       j.depositType       || '50pct',
-          depositRequired:   j.depositRequired   || 0,
-          depositPaid:       j.depositPaid       || 0,
-          depositMethod:     j.depositMethod     || '',
-          depositDate:       j.depositDate       || '',
-          depositRef:        j.depositRef        || '',
-          balanceDue:        j.balanceDue        || 0,
-          notes:             j.notes             || '',
-          lostReason:        j.lostReason        || '',
-        }}).catch(e => console.warn('Status reset failed:', e));
-      }
-    }
-  }
-
-  // Re-render immediately
-  renderInvoicesTab();
-  renderBoard();
-
-  // Sync deletion to cloud
+  const manual = !!inv && isManualInvoice(inv);
+  if (!confirm('Delete invoice ' + invId + '?\n\n' + (manual ? '' : 'Payments stay on the estimate letter. If the letter shows Invoiced, it goes back to Ready for Invoice.\n\n') + 'This cannot be undone.')) return;
+  const letter = inv ? invoiceLetter(inv) : null;
+  let res = { letterStatus: !settings.scriptUrl && letter && letter.propStatus === 'Invoiced' ? 'Ready for Invoice' : '' };
   if (settings.scriptUrl) {
     try {
-      await cloudCall({ action: 'deleteInvoice', data: { invoiceId: invId } });
-      showToast(_delMsg('✓ Invoice ' + invId + ' deleted — status reset to Ready for Invoice'));
-    } catch(e) {
-      showToast('✓ Invoice ' + invId + ' deleted locally — cloud sync pending');
+      res = await cloudCall({ action: 'deleteInvoice', data: { iv: 4, invoiceId: invId } });
+      if (!res || res.error || !res.deleted) throw new Error((res && res.error) || 'No answer from the cloud');
+    } catch (e) {
+      alert('The invoice was NOT deleted.\n\n' + (e && e.message ? e.message : e));
+      return;
     }
-  } else {
-    showToast(_delMsg('✓ Invoice ' + invId + ' deleted — status reset to Ready for Invoice'));
   }
+  invoices = invoices.filter(i => (i['Invoice ID']||i.invoiceId) !== invId);
+  localStorage.setItem('fp_invoices', JSON.stringify(invoices));
+  const job = res.letter ? jobs.find(j => j.id === res.letter) : letter;
+  if (job) {
+    if (job.invoiceId === invId) { job.invoiceId = ''; job.invoiceNumber = ''; persistJobs(); }
+    if (res.letterStatus) ivApplyStatus(job, res.letterStatus);
+  }
+  renderInvoicesTab();
+  renderBoard();
+  showToast('✓ Invoice ' + invId + ' deleted' + (res.letterStatus ? ' — ' + (job ? job.id : '') + ' is ' + res.letterStatus : ''));
+  if (res.warning) alert(res.warning);
 }
 // ════ END INVOICE EDIT & DELETE ════════════════════════════
 
