@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.49.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.50.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -3185,9 +3185,9 @@ function applyTheme(raw) {
         </div>
         <div class="f" style="margin-bottom:10px">
           <label>DEFAULT PAYMENT INSTRUCTIONS</label>
-          <div style="font-size:10px;color:var(--text3);margin-bottom:4px">Shown on every invoice. Available: <code style="background:var(--surface2);padding:1px 4px;border-radius:3px;color:var(--orange)">{{company}}</code> <code style="background:var(--surface2);padding:1px 4px;border-radius:3px;color:var(--orange)">{{phone}}</code></div>
+          <div style="font-size:10px;color:var(--text3);margin-bottom:4px">Shown on invoices that have no instructions of their own. Leave blank to show none. Available: <code style="background:var(--surface2);padding:1px 4px;border-radius:3px;color:var(--orange)">{{company}}</code> <code style="background:var(--surface2);padding:1px 4px;border-radius:3px;color:var(--orange)">{{phone}}</code></div>
           <textarea id="tmpl_invoice_notes" rows="3" style="font-size:12px;line-height:1.6;resize:vertical"
-            placeholder="Check payable to {{company}} · Zelle/Venmo {{phone}}"></textarea>
+            placeholder="Payment by cash, check or ACH. Make checks payable to {{company}}."></textarea>
         </div>
         <div class="f" style="margin-bottom:10px">
           <label>INVOICE FOOTER NOTE (optional)</label>
@@ -4180,8 +4180,7 @@ function applyTheme(raw) {
       <div class="f">
         <label>PAYMENT METHOD</label>
         <select id="dep_method">
-          <option>Cash</option><option>Check</option><option>Credit Card</option>
-          <option>Zelle</option><option>Venmo</option>
+          <option>Cash</option><option>Check</option><option>ACH</option><option>Credit Card</option>
         </select>
       </div>
       <div class="f">
@@ -4367,8 +4366,7 @@ function applyTheme(raw) {
       <div class="f">
         <label>PAYMENT METHOD</label>
         <select id="fp_method">
-          <option>Cash</option><option>Check</option><option>Credit Card</option>
-          <option>Zelle</option><option>Venmo</option>
+          <option>Cash</option><option>Check</option><option>ACH</option><option>Credit Card</option>
         </select>
       </div>
       <div class="f">
@@ -4410,6 +4408,34 @@ function applyTheme(raw) {
 </div>
 
 </div><!-- .app -->
+
+<div class="moverlay hidden" id="mInvoiceSend" style="z-index:1200">
+  <div style="background:var(--bg);border-radius:14px;width:100%;max-width:660px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--popup-shadow-lg)">
+    <div style="background:var(--navy);border-radius:14px 14px 0 0;padding:14px 20px;display:flex;align-items:center;gap:10px;flex-shrink:0">
+      <div style="font-size:15px;font-weight:800;color:var(--panel-ink)" id="isTitle">📤 Send Invoice</div>
+      <button class="btn btn-sm" style="margin-left:auto;color:var(--panel-ink-70);background:var(--panel-ink-10);border-color:var(--panel-ink-20)" onclick="closeM('mInvoiceSend')">✕ Close</button>
+    </div>
+    <div style="padding:12px 20px 0;flex-shrink:0;font-size:13px;color:var(--text)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn btn-sm" id="isSendBtn" onclick="sendInvoiceEmail()" style="background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept)">📧 Email</button>
+        <button class="btn btn-sm" id="isTextBtn" onclick="prepareInvoiceText()">💬 Text message</button>
+        <button class="btn btn-sm" id="isOffBtn" onclick="turnOffInvoiceLink()" style="margin-left:auto;display:none">Turn link off</button>
+      </div>
+      <div id="isStatus" style="font-size:12px;color:var(--text3);line-height:1.6"></div>
+      <div id="isWarn" style="display:none;background:var(--notice-bg-warm);border:1px solid var(--notice-border);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:12px;color:var(--notice-text);white-space:pre-line"></div>
+      <div id="isTextPanel" style="display:none;margin-top:8px">
+        <textarea id="isText" rows="5" readonly style="width:100%;resize:none;padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit"></textarea>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button class="btn btn-sm" onclick="copyInvoiceText()">📋 Copy message</button>
+          <button class="btn btn-sm" id="isSmsBtn" onclick="openInvoiceSms()">📱 Open in Messages</button>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1;overflow:auto;padding:12px 20px 20px;min-height:260px">
+      <iframe id="isPreviewFrame" style="width:100%;height:100%;min-height:420px;border:none;border-radius:8px" sandbox="allow-same-origin"></iframe>
+    </div>
+  </div>
+</div>
 
 <!-- ══ MULTI-OPTION PROPOSAL MODAL ═══════════════════════════ -->
 <div class="moverlay hidden" id="mDepositReceipt">
@@ -5095,7 +5121,7 @@ function applyTheme(raw) {
       <div class="prow grand"><span>Balance Due</span><span id="invBalDue" style="color:var(--accent)">$0</span></div>
     </div>
     <div class="f"><label>PAYMENT INSTRUCTIONS</label>
-      <input id="invPayNote" placeholder="Check payable to... | Venmo @... | Zelle ...">
+      <input id="invPayNote" placeholder="Leave blank to use the wording from Setup">
     </div>
     <div class="f" style="margin-top:8px"><label>NOTE TO CUSTOMER <span style="font-weight:400;color:var(--text3)">(optional — appears on invoice)</span></label>
       <textarea id="invCustomerNote" rows="2" placeholder="e.g. Thank you for your business! Please remit payment within 14 days." style="resize:vertical;font-size:13px"></textarea>
@@ -5104,6 +5130,7 @@ function applyTheme(raw) {
     <div class="mactions">
       <button class="btn" onclick="closeM('mInvoice')">Cancel</button>
       <button class="btn btn-sm" onclick="printInvoice()" style="background:var(--btn-primary-bg);color:var(--btn-primary-text);border-color:var(--btn-primary-bg)">🖨 Print / PDF</button>
+      <button class="btn btn-sm" id="inv_sendBtn" onclick="sendFromInvoiceWindow()">📤 Send Link</button>
       <button class="btn btn-a" id="inv_saveBtn" onclick="saveInvoice()">Save to Cloud</button>
     </div>
   </div>
@@ -5209,9 +5236,9 @@ function applyTheme(raw) {
         </div>
 
         <!-- Payment Instructions -->
-        <div style="background:#F7F8FA;border-radius:4px;padding:16px 18px;border-left:3px solid #1B2B4B;margin-bottom:24px">
+        <div id="inv_payBlock" style="background:#F7F8FA;border-radius:4px;padding:16px 18px;border-left:3px solid #1B2B4B;margin-bottom:24px">
           <div style="font-size:9px;font-weight:700;color:#1B2B4B;text-transform:uppercase;letter-spacing:.12em;margin-bottom:8px">Payment Instructions</div>
-          <div id="inv_payNote" style="font-size:12px;color:#444;line-height:1.7"></div>
+          <div id="inv_payNote" style="font-size:12px;color:#444;line-height:1.7;white-space:pre-line"></div>
         </div>
 
         <!-- Customer Note -->
@@ -5222,7 +5249,7 @@ function applyTheme(raw) {
 
         <!-- Footer -->
         <div style="display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid #E2E5EA">
-          <div style="font-size:11px;color:#aaa">Thank you for your business.</div>
+          <div id="inv_footer" style="font-size:11px;color:#aaa;white-space:pre-line">Thank you for your business.</div>
           <a href="https://drive.google.com/file/d/1qo3vSEeG0_SlBxa-ahXALb5LnDNsyEEE/view?usp=drive_link" target="_blank" style="font-size:12px;font-weight:700;color:#F26522;text-decoration:none">📋 Click here to view Terms &amp; Conditions →</a>
         </div>
       </div>
@@ -10142,7 +10169,7 @@ Customer Obligations:
   // v3.20.0 — was a literal "Black Wolf Industries LLC" with no
   // {{company}} token at all, so it never reflected the selected
   // company even when the surrounding code tried to substitute one in.
-  invoice_notes:     `Check payable to Cash or {{company}} · Zelle: blackwolfindustries`,
+  invoice_notes:     `Payment by cash, check or ACH. Make checks payable to {{company}}.`,
   invoice_footer:    `Thank you for your business.`,
   email_subject:     `Your Fence Estimate — {{company}}`,
   email_body: `Hi {{firstName}},\n\nThank you for the opportunity to earn your business. Please find your estimate details below.\n\nCash / Check Price: {{cashPrice}}\nCC / Finance Price: {{ccPrice}}\n\n{{proposalLink}}\n\nThis link is secure and will expire in 30 days. Once you accept, we will be in touch to collect the deposit and get you scheduled.\n\nPlease don't hesitate to call or text with any questions.\n\nThank you,\n{{company}}\n{{phone}}`
@@ -10233,7 +10260,7 @@ function saveTemplates() {
     proceed_bwi:       el('tmpl_proceed_bwi').value,
     proceed_trf:       el('tmpl_proceed_trf').value,
     proceed_batpig:    el('tmpl_proceed_batpig').value,
-    invoice_due_days:  parseInt(el('tmpl_invoice_due_days').value) || 14,
+    invoice_due_days:  Math.max(0, parseInt(el('tmpl_invoice_due_days').value) || 0),   // v3.50.0 - 0 stays 0
     invoice_notes:     el('tmpl_invoice_notes').value,
     invoice_footer:    el('tmpl_invoice_footer').value,
     email_subject:     el('tmpl_email_subject').value,
@@ -11642,16 +11669,15 @@ async function openInvoice() {
 
   // v3.20.0 — token source switched from the single global Setup field
   // to the estimate's actually-selected company.
-  document.getElementById('invPayNote').value = resolveTokens(
-    tmplVal('invoice_notes'),
-    { company: (CI_COMPANIES[activeCompany]||CI_COMPANIES.BWI)?.name || 'FencePro LLC',
-      phone:   (CI_COMPANIES[activeCompany]||CI_COMPANIES.BWI)?.phone || '' }
-  );
-  if (saved && saved['Payment Instructions']) document.getElementById('invPayNote').value = saved['Payment Instructions'];
+  document.getElementById('invPayNote').value = ivPayText(saved && saved['Payment Instructions'],
+    COMPANIES[activeCompany] || COMPANIES.BWI, companyPhoneFor(activeCompany || 'BWI'));
+  _invSaved = saved;                  // v3.50.0 - what Send Link would send
+  _invOpened = ivFormState();
   openM('mInvoice');
 }
 
-let _invBusy = false, _invFor = '', _invSavedPrice = 0;
+let _invBusy = false, _invFor = '', _invSavedPrice = 0, _invSaved = null, _invOpened = '';
+const ivFormState = () => JSON.stringify(['invDate', 'invDue', 'invPayNote', 'invCustomerNote'].map(id => document.getElementById(id).value));
 async function saveInvoice() {
   if (_invBusy) return;
   const job = curIdx >= 0 ? jobs[curIdx] : null;
@@ -13955,6 +13981,7 @@ async function openRecordDeposit() {
   payAfterUpdate('dep');
   document.getElementById('dep_date').value    = localYmd();
   document.getElementById('dep_method').value  = job.depositMethod || 'Check';
+  if (!document.getElementById('dep_method').value) document.getElementById('dep_method').value = 'Check';   // v3.50.0 - a method no longer offered
   document.getElementById('dep_ref').value     = '';
 
   // Payment history — show if any payments already recorded
@@ -15572,6 +15599,155 @@ async function turnOffReceiptLink() {
   await loadReceipt(ids.paymentId);
 }
 
+// ════════════════════════════════════════════════
+// SEND INVOICE LINK (v3.50.0)
+// The preview is the same page the customer opens, built by the cloud.
+// ════════════════════════════════════════════════
+let _isKey = null, _isData = null, _isText = null, _isBusy = false, _isLoad = 0;
+
+function sendFromInvoiceWindow() {
+  const job = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!job || job.id !== _invFor) { alert('Close this window and open the invoice again.'); return; }
+  if (!_invSaved) { alert('Press Save to Cloud first. Only a saved invoice can be sent.'); return; }
+  const price = _invSavedPrice > 0 && Math.abs(_invSavedPrice - _invContractPrice) > 0.004;
+  if (price || ivFormState() !== _invOpened) {
+    alert((price ? 'The saved invoice shows ' + payMoney(_invSavedPrice) + ' and this window shows ' + payMoney(_invContractPrice) + '.' : 'You changed this window but have not saved it.') + '\n\nPress Save to Cloud first, then send.');
+    return;
+  }
+  openInvoiceSend({ invoiceId: _invSaved['Invoice ID'], jobId: ivJobNo(_invSaved), estimateId: job.id });
+}
+
+function sendFromInvoiceList(ref) {
+  const inv = ivByRef(ref);
+  if (!inv) return;
+  openInvoiceSend({ invoiceId: inv['Invoice ID'] || inv.invoiceId, jobId: ivJobNo(inv), estimateId: String(inv['Estimate ID'] || '') });
+}
+
+function openInvoiceSend(key) {
+  if (!settings.scriptUrl) { alert('Connect to the cloud first.'); return; }
+  _isKey = key; _isBusy = false;
+  document.getElementById('isSendBtn').textContent = '📧 Email';
+  document.getElementById('isTitle').textContent = '📤 Send Invoice · ' + key.estimateId;
+  openM('mInvoiceSend');
+  loadInvoiceLink();
+}
+
+function _isButtons() {
+  const d = _isData, ok = !!d && d.sendable && !_isBusy;
+  const set = (id, on) => { const b = document.getElementById(id); b.disabled = !on; b.style.opacity = on ? '1' : '.4'; };
+  set('isSendBtn', ok && !!d.custEmail);
+  set('isTextBtn', ok);
+  const off = document.getElementById('isOffBtn');
+  off.style.display = d && d.link.state === 'active' ? '' : 'none';
+  off.disabled = _isBusy;
+}
+
+async function loadInvoiceLink() {
+  const key = _isKey, mine = ++_isLoad;
+  _isData = null; _isText = null;
+  document.getElementById('isTextPanel').style.display = 'none';
+  document.getElementById('isWarn').style.display = 'none';
+  document.getElementById('isStatus').textContent = 'Loading invoice...';
+  document.getElementById('isPreviewFrame').srcdoc = '';
+  _isButtons();
+  let d;
+  try {
+    d = await cloudCall({ action: 'getInvoiceLink', data: key });
+    if (!d || d.error || !d.html) throw new Error((d && d.error) || 'No reply. Check that Code37 is deployed.');
+  } catch (e) {
+    if (mine === _isLoad) document.getElementById('isStatus').textContent = e.message;
+    return;
+  }
+  if (mine !== _isLoad) return;   // a newer request replaced this one
+  _isData = d;
+  const when = t => t ? new Date(t).toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : '';
+  const l = d.link, lines = [];
+  lines.push('Invoice ' + d.number + (d.custEmail ? ' · ' + d.custEmail : ''));
+  if (!d.custEmail) lines.push('No email address on this invoice or estimate. Add one and save to email it.');
+  lines.push(l.sentCount ? `Sent ${l.sentCount} time${l.sentCount > 1 ? 's' : ''}, last by ${l.lastSentVia.toLowerCase()} on ${when(l.lastSentAt)}.` : 'Not sent yet.');
+  lines.push(l.openCount ? `Link opened ${l.openCount} time${l.openCount > 1 ? 's' : ''}. First ${when(l.firstOpenedAt)}, last ${when(l.lastOpenedAt)}.` : 'Link not opened yet.');
+  if (l.state === 'active') lines.push('Link works until ' + when(l.expiresAt) + '.');
+  if (l.state === 'expired') lines.push('The last link has expired. Sending again makes a new one.');
+  if (l.state === 'off') lines.push('The link is turned off. Sending again makes a new one.');
+  const st = document.getElementById('isStatus');
+  st.innerHTML = '';
+  lines.forEach(t => { const div = document.createElement('div'); div.textContent = t; st.appendChild(div); });
+  const warn = document.getElementById('isWarn');
+  warn.textContent = d.warnings.join('\n');
+  warn.style.display = d.warnings.length ? 'block' : 'none';
+  document.getElementById('isPreviewFrame').srcdoc = d.html;
+  _isButtons();
+}
+
+async function sendInvoiceEmail() {
+  if (_isBusy || !_isData) return;
+  const d = _isData, key = _isKey;
+  if (!confirm('Email invoice ' + d.number + ' (' + key.estimateId + ') to ' + d.custEmail + '?\n\nBalance due: ' + payMoney(d.balance) +
+      (d.over > 0 ? '\n\nWARNING: recorded payments are ' + payMoney(d.over) + ' more than the price.' : ''))) return;
+  const btn = document.getElementById('isSendBtn');
+  _isBusy = true; btn.textContent = '⏳ Sending...'; _isButtons();
+  let failed = '';
+  try { const r = await _drCall('emailInvoice', key); showToast('✅ Invoice sent to ' + r.sentTo); }
+  catch (e) { failed = e.message; }
+  if (key !== _isKey) { if (failed) alert('The email for ' + key.estimateId + ' was NOT confirmed as sent.\n\n' + failed); return; }
+  _isBusy = false; btn.textContent = '📧 Email';
+  if (failed) alert('The email was NOT confirmed as sent.\n\n' + failed + '\n\nCheck your Gmail Sent folder before sending again.');
+  await loadInvoiceLink();
+}
+
+async function prepareInvoiceText() {
+  if (_isBusy || !_isData) return;
+  const key = _isKey;
+  _isBusy = true; _isButtons();
+  try {
+    const r = await _drCall('prepareInvoiceText', key);
+    if (key !== _isKey) return;
+    _isText = Object.assign({ marked: false }, r);
+    document.getElementById('isText').value = r.message;
+    document.getElementById('isSmsBtn').style.display = r.phone ? '' : 'none';
+    document.getElementById('isTextPanel').style.display = 'block';
+    document.getElementById('isOffBtn').style.display = '';
+    _isData.link.state = 'active';
+  } catch (e) { alert('Could not create the link.\n\n' + e.message); }
+  _isBusy = false; _isButtons();
+}
+
+async function _isMarkTexted() {
+  const t = _isText;
+  if (!t || t.marked) return;
+  t.marked = true;
+  try {
+    await _drCall('markInvoiceTexted', { token: t.token });
+    document.getElementById('isStatus').textContent = 'Text copied or opened just now. Reopen this window to see updated tracking.';
+  } catch (e) { t.marked = false; showToast('⚠️ Could not record the send: ' + e.message); }
+}
+
+async function copyInvoiceText() {
+  const box = document.getElementById('isText');
+  try { await navigator.clipboard.writeText(box.value); }
+  catch (e) { box.focus(); box.select(); box.setSelectionRange(0, 99999); if (!document.execCommand('copy')) { showToast('⚠️ Select the message and copy it'); return; } }
+  showToast('📋 Message copied. Paste it into a text to your customer.');
+  _isMarkTexted();
+}
+
+function openInvoiceSms() {
+  if (!_isText) return;
+  const to = String(_isText.phone || '').replace(/[^0-9+]/g, '');
+  _isMarkTexted();
+  window.location.href = 'sms:' + to + '?&body=' + encodeURIComponent(_isText.message);
+}
+
+async function turnOffInvoiceLink() {
+  if (_isBusy || !_isData) return;
+  const key = _isKey;
+  if (!confirm('Turn off the link for invoice ' + _isData.number + '?\n\nThe customer will no longer be able to open it.')) return;
+  _isBusy = true; _isButtons();
+  try { await _drCall('turnOffInvoiceLink', key); showToast('Link turned off'); }
+  catch (e) { alert('The link was NOT turned off.\n\n' + e.message); }
+  _isBusy = false;
+  await loadInvoiceLink();
+}
+
 function printDepositReceipt() {
   if (!_depositReceiptHtml) return;
   // Open in new tab for print/save-as-PDF — user-initiated so no popup blocker
@@ -16842,7 +17018,7 @@ function renderInvoicesTab() {
     const isOverdue = dueDate && status !== 'Paid in Full' && new Date(dueDate) < new Date();
 
     return `<tr style="border-bottom:1px solid var(--border);${isOverdue ? 'background:var(--danger-soft-bg)' : ''}">
-      <td style="padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:600">${escHtml(invId)}${isManualInvoice(inv) ? '' : invoiceLetterId(inv) ? '<div style="font-size:10px;color:var(--text3);font-family:inherit">' + escHtml(invoiceLetterId(inv)) + '</div>' : '<div style="font-size:10px;color:var(--orange);font-family:inherit" title="This invoice does not name an estimate letter. The figures are the ones saved on the invoice.">no letter</div>'}</td>
+      <td style="padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:600">${escHtml(ivShowNo(inv) && /^\d+$/.test(String(inv['Invoice Number'] || '')) ? ivShowNo(inv) : invId)}${isManualInvoice(inv) ? '' : invoiceLetterId(inv) ? '<div style="font-size:10px;color:var(--text3);font-family:inherit">' + escHtml(invoiceLetterId(inv)) + '</div>' : '<div style="font-size:10px;color:var(--orange);font-family:inherit" title="This invoice does not name an estimate letter. The figures are the ones saved on the invoice.">no letter</div>'}</td>
       <td style="padding:10px 14px;font-weight:600">${escHtml(custName)}</td>
       <td style="padding:10px 14px;font-size:12px;color:var(--text2)">${escHtml((jobAddr).split(',')[0])}</td>
       <td style="padding:10px 14px;font-size:12px">${dateStr}</td>
@@ -16853,6 +17029,7 @@ function renderInvoicesTab() {
       </td>
       <td style="padding:10px 14px;text-align:center;white-space:nowrap">
         <button class="btn btn-sm" style="font-size:11px;padding:3px 8px" data-ref="${ivRef(inv)}" onclick="viewInvoiceFromTab(this.dataset.ref)">View</button>
+        ${!isManualInvoice(inv) && inv['Estimate ID'] ? `<button class="btn btn-sm iv-send-btn" style="font-size:11px;padding:3px 8px;margin-left:4px" data-ref="${ivRef(inv)}" onclick="sendFromInvoiceList(this.dataset.ref)" title="Send the customer a link">📤 Send</button>` : ''}
         <button class="btn btn-sm" style="font-size:11px;padding:3px 8px;margin-left:4px;background:var(--btn-navy-bg);color:var(--btn-navy-text);border-color:var(--btn-navy-bg)" data-ref="${ivRef(inv)}" onclick="openEditInvoice(this.dataset.ref)">✏</button>
         <button class="btn btn-sm inv-del-btn" style="font-size:11px;padding:3px 8px;margin-left:4px;color:var(--red);border-color:var(--border)" onmouseover="this.style.background='var(--red)';this.style.color='var(--danger-text)'" onmouseout="this.style.background='';this.style.color='var(--red)'" data-ref="${ivRef(inv)}" onclick="deleteInvoice(this.dataset.ref)">🗑</button>
       </td>
@@ -16891,6 +17068,28 @@ async function viewInvoiceFromTab(ref) {
     }
   }
   renderInvoiceFromRecord(inv);
+}
+
+// v3.50.0 - invoice wording comes from Setup > Templates > Invoice. The app adds none of its own.
+function ivTmplText(key, company, phone) {
+  return resolveTokens(String(tmplVal(key) || ''), { company: company || '', phone: phone || '' }).trim();
+}
+// An invoice keeps its own instructions, except old ones that name Zelle or Venmo.
+function ivPayText(saved, company, phone) {
+  const s = String(saved || '').trim();
+  return s && !/zelle|venmo/i.test(s) ? s : ivTmplText('invoice_notes', company, phone);
+}
+function ivWording(payText, company, phone) {
+  const note = document.getElementById('inv_payNote'), block = document.getElementById('inv_payBlock');
+  note.textContent = payText;
+  block.style.display = payText ? '' : 'none';
+  document.getElementById('inv_footer').textContent = ivTmplText('invoice_footer', company, phone) || 'Thank you for your business.';
+}
+// An older invoice may carry only a running number such as 4. Show the full one.
+function ivShowNo(i) {
+  const num = String(i?.['Invoice Number'] || i?.invoiceNumber || '').trim();
+  const id  = String(i?.['Invoice ID'] || i?.invoiceId || '').trim();
+  return /^\d+$/.test(num) && id ? id : (num || id);
 }
 
 // v3.48.0 - replaces the payment lines on the invoice document. Returns true if any printed.
@@ -16942,7 +17141,7 @@ function renderInvoiceFromRecord(inv) {
   const fenceType   = inv['Fence Type'] || inv.fenceType  || 'Fence Installation';
   const projDesc    = inv.projDesc    || inv['Project Description'] || _invJobObj?.projDesc    || '';
   const scopeNotes  = inv.scopeNotes  || inv['Scope Notes']         || _invJobObj?.scopeNotes  || '';
-  const invNum      = inv['Invoice Number'] || inv.invoiceNumber || inv['Invoice ID'] || inv.invoiceId || 'Pending';
+  const invNum      = ivShowNo(inv) || 'Pending';
   const invDate     = inv['Invoice Date']   || inv.invoiceDate   || '';
   const dueDate     = inv['Due Date']       || inv.dueDate       || '';
 
@@ -17001,8 +17200,7 @@ function renderInvoiceFromRecord(inv) {
                   ? (inv._payments || [])
                   : (Array.isArray(_invJobObj?.payments) && _invJobObj.payments.length > 0
                       ? _invJobObj.payments : []);
-  const payNote         = inv['Payment Instructions'] || inv.payNote ||
-    (coPhone ? 'Check payable to Cash or ' + co + ' · Zelle: blackwolfindustries' : '');
+  const payNote         = ivPayText(inv['Payment Instructions'] || inv.payNote, co, coPhone);
   const customerNote    = inv['Customer Note'] || inv.customerNote || '';
   const noDeposit       = depositType === 'none';
 
@@ -17062,8 +17260,8 @@ function renderInvoiceFromRecord(inv) {
     document.getElementById('inv_depositAmt').textContent = '-' + fmt(depositPaid);
   }
 
-  // Payment instructions & note
-  document.getElementById('inv_payNote').textContent = payNote;
+  // Payment instructions, footer & note
+  ivWording(payNote, co, coPhone);
   const noteSection = document.getElementById('inv_noteSection');
   const noteEl2     = document.getElementById('inv_customerNote');
   if (noteSection) noteSection.style.display = customerNote ? '' : 'none';
@@ -17523,9 +17721,8 @@ async function printInvoice() {
     document.getElementById('inv_depositAmt').textContent   = '-$' + Math.round(depositPaid).toLocaleString();
   }
 
-  // Payment instructions
-  document.getElementById('inv_payNote').textContent = document.getElementById('invPayNote').value ||
-    'Check payable to ' + co + ' · Zelle/Venmo ' + companyPhoneFor(activeCompany || 'BWI');
+  // Payment instructions and footer
+  ivWording(ivPayText(document.getElementById('invPayNote').value, co, companyPhoneFor(activeCompany || 'BWI')), co, companyPhoneFor(activeCompany || 'BWI'));
 
   // Customer note — show section only if note was entered
   const customerNote = (document.getElementById('invCustomerNote')?.value || '').trim();
@@ -17551,7 +17748,7 @@ function isManualInvoice(i) {
                  String(i['Job ID'] || i.jobId || '') === 'MANUAL');
 }
 
-var MI_METHODS   = ['Check', 'Cash', 'Zelle', 'Credit Card', 'ACH', 'Other'];
+var MI_METHODS   = ['Check', 'Cash', 'ACH', 'Credit Card', 'Other'];
 var MI_PAY_TYPES = ['Deposit', 'Payment', 'Final Payment'];
 var _miEditId = '';          // invoice being edited ('' = a new one)
 var _miItems = [];           // [{item, desc, amount (text), taxable}]
@@ -17582,7 +17779,7 @@ function miPct(rate) {
 }
 function miDefaultPayNote(code) {
   const co = (typeof COMPANIES !== 'undefined' && COMPANIES[code]) || '';
-  return 'Check payable to Cash or ' + co + ' · Zelle: blackwolfindustries';
+  return ivTmplText('invoice_notes', co, companyPhoneFor(code));
 }
 
 // Pure money math, all in whole cents. Same rules as the backend.
@@ -17674,7 +17871,7 @@ function openManualInvoice(ref) {
     const tc = inv['Tax County'] || 'None';
     miEl('mi_taxSel').value = ['Suffolk', 'Nassau', 'Other'].includes(tc) ? tc : 'None';
     miEl('mi_taxOther').value = tc === 'Other' ? String(+(Number(inv['Tax Rate']) * 100).toFixed(4)) : '';
-    miEl('mi_payNote').value = inv['Payment Instructions'] || '';
+    miEl('mi_payNote').value = ivPayText(inv['Payment Instructions'], inv['Company Name'] || COMPANIES[inv['Company']] || COMPANIES.BWI, inv['Company Phone'] || '');
     miEl('mi_note').value    = inv['Customer Note'] || '';
     _miNoteTouched = true;
   } else {
@@ -17831,7 +18028,7 @@ function miRender() {
   miEl('mi_pays').innerHTML = _miPays.map((p, i) => `<tr>
     <td style="width:136px"><input type="date" class="mi-pdate" value="${escHtml(p.date)}" onchange="miOnEdit()"></td>
     <td style="width:130px"><select class="mi-ptype" onchange="miOnEdit()">${MI_PAY_TYPES.map(t => `<option ${t === p.label ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-    <td style="width:120px"><select class="mi-pmethod" onchange="miOnEdit()">${MI_METHODS.map(t => `<option ${t === p.method ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+    <td style="width:120px"><select class="mi-pmethod" onchange="miOnEdit()">${(MI_METHODS.includes(p.method) || !p.method ? MI_METHODS : MI_METHODS.concat(p.method)).map(t => `<option ${t === p.method ? 'selected' : ''}>${escHtml(t)}</option>`).join('')}</select></td>
     <td><input class="mi-pamt" inputmode="decimal" value="${escHtml(p.amount)}" placeholder="0.00" oninput="miOnEdit()" style="text-align:right"></td>
     <td style="width:34px"><button type="button" class="btn btn-sm" onclick="miRemovePay(${i})" title="Remove">🗑</button></td></tr>`).join('');
   miEl('mi_noPays').style.display = _miPays.length ? 'none' : '';
@@ -18079,8 +18276,9 @@ function renderManualInvoiceDoc(inv) {
   }
   ivPayLines([]);
 
-  // Payment instructions and note
-  g('inv_payNote').textContent = inv['Payment Instructions'] || '';
+  // Payment instructions, footer and note
+  const miCo = inv['Company Name'] || COMPANIES[inv['Company']] || COMPANIES.BWI || '';
+  ivWording(ivPayText(inv['Payment Instructions'], miCo, inv['Company Phone'] || ''), miCo, inv['Company Phone'] || '');
   const note = inv['Customer Note'] || '';
   const ns = g('inv_noteSection'); if (ns) ns.style.display = note ? '' : 'none';
   const ne = g('inv_customerNote'); if (ne) ne.textContent = note;
@@ -18160,7 +18358,7 @@ function openEditInvoice(ref) {
     ? new Date((String(eiPayDate).includes('T') ? eiPayDate : eiPayDate + 'T12:00:00')).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
     : '—';
 
-  document.getElementById('ei_notes').value       = inv['Payment Instructions'] || '';
+  document.getElementById('ei_notes').value       = ivPayText(inv['Payment Instructions'], inv['Company Name'] || COMPANIES[activeCompany] || COMPANIES.BWI, inv['Company Phone'] || '');
   if (matchJob) document.getElementById('ei_amountDue').value = inv['Paid To Date'] !== undefined ? inv['Amount Due'] : eiMoney.balance;
 
   openM('mEditInvoice');
