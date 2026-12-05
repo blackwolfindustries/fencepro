@@ -1443,7 +1443,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.45.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.46.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -1804,7 +1804,7 @@ function applyTheme(raw) {
           <option>Draft</option><option>Committed</option><option>Sent</option><option>Accepted</option>
           <option>Deposit Received</option><option>Scheduled</option><option>In Progress</option>
           <option>Ready for Invoice</option><option>Invoiced</option><option>Paid in Full</option>
-          <option>Lost</option><option>On Hold</option>
+          <option>Lost</option><option>On Hold</option><option disabled>Void</option>
         </select>
       </div>
       <div class="f" style="display:none">
@@ -2015,6 +2015,11 @@ function applyTheme(raw) {
 
   <!-- Workflow buttons — single column, in order -->
   <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+    <div id="wf_void" style="display:none;border:2px solid var(--red);border-radius:var(--r);padding:8px">
+      <div id="wf_void_text" style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px"></div>
+      <button class="btn btn-sm" style="justify-content:center;width:100%" onclick="restoreCurrentLetter()">Restore This Letter</button>
+      <button class="btn btn-sm" id="wf_void_rev" style="justify-content:center;width:100%;margin-top:6px" onclick="openReverseDeposit(curIdx,event)">Reverse Deposit</button>
+    </div>
     <div id="wf_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);border:1px solid var(--orange);border-radius:var(--r);padding:6px 8px"></div>
     <button class="btn btn-a btn-sm" style="justify-content:center;width:100%" onclick="saveJob()">💾 Save</button>
     <button class="btn btn-g btn-sm" style="justify-content:center;width:100%" onclick="convertJob()">📄 Proposal</button>
@@ -4226,37 +4231,16 @@ function applyTheme(raw) {
 <!-- ══ DELETE ESTIMATE MODAL ══════════════════════════════ -->
 <div class="moverlay hidden" id="mDeleteEstimate">
   <div class="mbox" style="max-width:440px">
-    <div class="mtitle" id="mDel_title">🗑 Delete Estimate</div>
-
-    <!-- BLOCKED state -->
-    <div id="mDel_blocked" style="display:none">
-      <div style="background:var(--red-bg);border:1px solid var(--danger-soft-line);border-radius:8px;padding:14px 16px;margin-bottom:12px">
-        <div style="font-size:13px;font-weight:700;color:var(--danger-text-strong);margin-bottom:6px">⛔ Cannot Delete</div>
-        <div style="font-size:13px;color:var(--danger-deep);line-height:1.6" id="mDel_block_reason"></div>
-      </div>
-      <div style="background:var(--notice-bg);border:1px solid var(--notice-line-strong);border-radius:8px;padding:10px 14px;margin-bottom:14px">
-        <div style="font-size:11px;font-weight:700;color:var(--notice-text);margin-bottom:3px">⚠️ Testing Override Available</div>
-        <div style="font-size:11px;color:var(--notice-text-deep)">Force delete bypasses all protections. Use only to clean up test data.</div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn" onclick="closeM('mDeleteEstimate')">Cancel</button>
-        <button class="btn" style="background:var(--danger-deep);color:var(--danger-text);border-color:var(--danger-deep);font-weight:700;font-size:12px" onclick="forceDelete()">⚠️ Force Delete</button>
-      </div>
+    <div class="mtitle" id="mDel_title">Delete Estimate</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:14px" id="mDel_summary"></div>
+    <div id="mDel_reasonWrap" style="display:none;margin-bottom:14px">
+      <label style="font-size:11px;font-weight:700">REASON FOR VOIDING</label>
+      <textarea id="mDel_reason" rows="2" style="width:100%"></textarea>
     </div>
-
-    <!-- CONFIRM state -->
-    <div id="mDel_confirm" style="display:none">
-      <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:14px" id="mDel_summary"></div>
-      <div style="background:var(--notice-bg);border:1px solid var(--notice-line-strong);border-radius:8px;padding:12px 14px;margin-bottom:16px" id="mDel_last_warning" style="display:none">
-        <div style="font-size:12px;font-weight:700;color:var(--notice-text)">⚠️ Last Estimate</div>
-        <div style="font-size:12px;color:var(--notice-text-deep);margin-top:4px">This is the only estimate for this job. Deleting it will remove the entire job record from the system.</div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn" onclick="closeM('mDeleteEstimate')">Cancel</button>
-        <button class="btn" id="mDel_confirm_btn"
-          style="background:var(--red);color:var(--danger-text);border-color:var(--red);font-weight:700"
-          onclick="executeDelete()">🗑 Delete Permanently</button>
-      </div>
+    <div id="mDel_error" style="display:none;font-size:12px;font-weight:700;color:var(--red);margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" onclick="closeM('mDeleteEstimate')">Cancel</button>
+      <button class="btn" id="mDel_go" style="background:var(--red);color:var(--danger-text);border-color:var(--red);font-weight:700" onclick="executeDelete()">Delete</button>
     </div>
   </div>
 </div>
@@ -6235,6 +6219,9 @@ function normalizeJob(j) {
     invoiceNumber:      s(j.invoiceNumber,      '',                       ''),
     // ── Payments sheet data (attached by Code.gs getJobs/getJob) ──
     payments:       Array.isArray(j.payments)   ? j.payments   : [],
+    voidedAt:           s(j.voidedAt,           '', ''),
+    voidReason:         s(j.voidReason,         '', ''),
+    voidPreviousStatus: s(j.voidPreviousStatus, '', ''),
     unassignedCount: n(j.unassignedCount, null, 0),
     unassignedPaid:  n(j.unassignedPaid,  null, 0),
     totalPaid:      n(j.totalPaid,      null, 0),
@@ -6837,7 +6824,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (saved?.internalNotes) norm.internalNotes = saved.internalNotes;
           if (saved?.scopeNotes)    norm.scopeNotes    = saved.scopeNotes;
           return norm;
-        }), ...localOnlyJobs];
+        }), ...withoutRemoved(localOnlyJobs, data.removedIds)];
         persistJobs();
         if (openId) { const idx = jobs.findIndex(j => j.id === openId); if (idx >= 0) curIdx = idx; }
 
@@ -7190,203 +7177,171 @@ let dropdownIdx = -1;
 // DELETE ESTIMATE — with eligibility check
 // ════════════════════════════════════════════════
 
-// Statuses that lock an estimate — customer has accepted, money involved
-// LOCKED_STATUSES — emptied so you can delete any estimate regardless of status.
-// Re-add statuses here when ready for production lock-down.
-const LOCKED_STATUSES = [];
-
-// Pending delete context — set by confirmAndDelete, read by executeDelete
+// ── DELETE OR VOID (v3.46.0) ─────────────────────
+// The cloud decides which is allowed. Nothing leaves this device until the cloud confirms.
 let _pendingDelete = null;
+let _delBusy = false;
 
-function checkDeleteEligibility(job) {
-  const status   = job.propStatus || job['Status'] || 'Draft';
-  const estId    = job.id || '';
-  const jobNum   = estId.split('-')[0];
-  const letter   = estId.split('-')[2] || '';
-
-  // Rule 1 — status lock
-  if (LOCKED_STATUSES.includes(status)) {
-    return {
-      allowed: false,
-      reason: `Estimate ${estId} has status <strong>${status}</strong>. Once a customer has accepted a proposal, the estimate is locked and cannot be deleted.`
-    };
-  }
-
-  // Rule 2 — linked invoice
-  const linkedInvoice = invoices.find(inv => {
-    const invEstId = inv['Estimate ID'] || inv.estimateId || '';
-    const invJobId = inv['Job ID']      || inv.jobId      || '';
-    return invEstId === estId || invJobId === jobNum;
-  });
-  if (linkedInvoice) {
-    const invNum = linkedInvoice['Invoice Number'] || linkedInvoice.invoiceNumber || linkedInvoice['Invoice ID'] || '';
-    return {
-      allowed: false,
-      reason: `Estimate ${estId} has invoice <strong>${invNum}</strong> linked to it. Delete the invoice first before removing the estimate.`
-    };
-  }
-
-  // Find siblings — other estimates under same job number
-  const siblings = jobs.filter(j =>
-    j.id && j.id !== estId && j.id.split('-')[0] === jobNum
-  );
-  const isLastEstimate = siblings.length === 0;
-
-  return {
-    allowed:         true,
-    siblings,
-    isLastEstimate,
-    estId,
-    jobNum,
-    letter,
-    status,
-    job
-  };
+function _delShow(title, html, goLabel, askReason) {
+  document.getElementById('mDel_title').textContent = title;
+  document.getElementById('mDel_summary').innerHTML = html;
+  document.getElementById('mDel_reasonWrap').style.display = askReason ? 'block' : 'none';
+  document.getElementById('mDel_reason').value = '';
+  document.getElementById('mDel_error').style.display = 'none';
+  const go = document.getElementById('mDel_go');
+  go.style.display = goLabel ? '' : 'none';
+  go.textContent = goLabel || '';
+  go.disabled = false;
+}
+function _delError(text) {
+  const el = document.getElementById('mDel_error');
+  el.textContent = text; el.style.display = 'block';
 }
 
-function confirmAndDelete(job, jobIdx) {
-  if (!job) return;
-
-  const check = checkDeleteEligibility(job);
-
-  // Show the modal
+async function confirmAndDelete(job, jobIdx) {
+  if (!job || _delBusy) return;
+  _pendingDelete = null;
   openM('mDeleteEstimate');
-
-  const titleEl      = document.getElementById('mDel_title');
-  const blockedEl    = document.getElementById('mDel_blocked');
-  const confirmEl    = document.getElementById('mDel_confirm');
-  const reasonEl     = document.getElementById('mDel_block_reason');
-  const summaryEl    = document.getElementById('mDel_summary');
-  const lastWarnEl   = document.getElementById('mDel_last_warning');
-
-  // Reset state
-  blockedEl.style.display  = 'none';
-  confirmEl.style.display  = 'none';
-
-  if (!check.allowed) {
-    // BLOCKED — but still store pending so forceDelete can proceed
-    titleEl.textContent      = '⛔ Cannot Delete ' + (job.id || 'Estimate');
-    reasonEl.innerHTML       = check.reason;
-    blockedEl.style.display  = 'block';
-    _pendingDelete           = { job, jobIdx };
+  const id = String(job.id || '');
+  if (!id) {
+    _pendingDelete = { job, mode: 'local' };
+    _delShow('Delete unsaved estimate', 'This estimate was never saved. It will be removed from this device.', 'Delete', false);
     return;
   }
+  if (job.propStatus === 'Void') {
+    _delShow(id + ' is voided', 'A voided letter is kept on record and cannot be deleted.', '', false);
+    return;
+  }
+  if (!settings.scriptUrl) {
+    _delShow('Cloud needed', 'Deleting or voiding needs a cloud connection. Nothing was changed.', '', false);
+    return;
+  }
+  _delShow('Checking ' + id, 'Asking the cloud what this letter has on record...', '', false);
+  let c;
+  try { c = await cloudCall({ action: 'letterDeleteCheck', data: { estimateId: id } }); }
+  catch (e) { c = { error: 'Could not reach the cloud (' + e.message + ').' }; }
+  if (c.code === 'NOT_IN_CLOUD' || c.code === 'DELETED') {
+    _pendingDelete = { job, mode: 'local' };
+    _delShow('Remove ' + id + ' from this device', c.code === 'DELETED' ? 'This letter was already deleted in the cloud.' : 'The cloud has no estimate ' + escHtml(id) + '. Only the copy on this device will be removed.', 'Remove', false);
+    return;
+  }
+  if (!c.success) { _delShow('Nothing was changed', escHtml(c.error || 'The cloud could not check this letter. Is the new backend published?'), '', false); return; }
+  if (c.mode === 'voided') { _delShow(id + ' is voided', 'A voided letter is kept on record and cannot be deleted.', '', false); return; }
 
-  // ALLOWED — build confirmation message
-  titleEl.textContent = '🗑 Delete ' + check.estId;
-
-  let summary = '';
-  if (check.isLastEstimate) {
-    summary = `You are about to permanently delete <strong>${check.estId}</strong> and the entire job record for job <strong>${check.jobNum}</strong>. No other estimates exist for this job.`;
-    lastWarnEl.style.display = 'block';
+  if (c.mode === 'delete') {
+    _pendingDelete = { job, mode: 'delete' };
+    _delShow('Delete ' + id,
+      'This permanently deletes <strong>' + escHtml(id) + '</strong> and everything linked to it' +
+      (c.records.length ? ': ' + escHtml(c.records.join(', ')) : '') + (c.hasEvent ? ', and its calendar event' : '') + '.' +
+      '<br><br>The letter will never be issued again' + (c.siblings.length ? '.' : ', and neither will job number ' + escHtml(id.split('-')[0]) + '.') +
+      '<br>The customer contact and Drive files stay.', 'Delete Permanently', false);
   } else {
-    const siblingLetters = check.siblings.map(s => s.id.split('-')[2]).sort().join(', ');
-    summary = `You are about to permanently delete <strong>${check.estId}</strong>.<br><br>Estimate${check.siblings.length > 1 ? 's' : ''} <strong>${siblingLetters}</strong> will remain for job ${check.jobNum}.`;
-    lastWarnEl.style.display = 'none';
+    _pendingDelete = { job, mode: 'void' };
+    _delShow('Void ' + id,
+      '<strong>' + escHtml(id) + '</strong> cannot be deleted because ' + escHtml(c.reasons.join('; ')) + '.' +
+      '<br><br>Voiding keeps every record, takes it off the board and out of open and won totals, turns off its proposal, receipt and work order links, and removes its calendar event.' +
+      (c.received > 0 ? '<br><br><strong style="color:var(--red)">' + payMoney(c.received) + ' received on this letter stays on record. Voiding does not refund it.</strong>' : ''),
+      'Void This Letter', true);
   }
-  summary += '<br><br>Drive folders and uploaded files are not affected — they remain in Google Drive.';
-  if (check.status === 'Sent') {
-    summary += '<br><br><em style="color:var(--amber)">Note: This estimate has been sent to the customer. The proposal link will stop working after deletion.</em>';
-  }
-  summaryEl.innerHTML  = summary;
-  confirmEl.style.display = 'block';
-
-  // Store context for executeDelete
-  _pendingDelete = { job, jobIdx };
 }
 
 async function executeDelete() {
-  if (!_pendingDelete) return;
-  const { job, jobIdx } = _pendingDelete;
+  if (!_pendingDelete || _delBusy) return;
+  const { job, mode } = _pendingDelete;
+  const go = document.getElementById('mDel_go');
+  if (mode === 'local') { _pendingDelete = null; closeM('mDeleteEstimate'); removeLocalEstimate(job); return; }
+
+  const reason = document.getElementById('mDel_reason').value.trim();
+  if (mode === 'void' && !reason) { _delError('Enter a reason.'); return; }
+  _delBusy = true; go.disabled = true;
+  let r;
+  try {
+    r = await cloudCall(mode === 'void'
+      ? { action: 'voidLetter', data: { estimateId: job.id, reason: reason } }
+      : { action: 'deleteLetter', data: { estimateId: job.id } });
+  } catch (e) { r = { error: 'Could not reach the cloud (' + e.message + '). Reload to see whether it went through.' }; }
+  _delBusy = false; go.disabled = false;
+  if (!r.success) { _delError(r.error || 'The cloud did not confirm. Nothing was removed from this device.'); return; }
   _pendingDelete = null;
-
   closeM('mDeleteEstimate');
-
-  // Find the actual current index in case array shifted
-  const actualIdx = jobIdx !== undefined ? jobIdx : curIdx;
-
-  // Navigate to a sibling before removing if possible
-  const jobNum   = (job.id || '').split('-')[0];
-  const siblings = jobs.filter((j, i) => j.id && j.id !== job.id && j.id.split('-')[0] === jobNum && i !== actualIdx);
-
-  // Remove from local array
-  const removeIdx = jobs.findIndex(j => j.id === job.id);
-  if (removeIdx >= 0) {
-    jobs.splice(removeIdx, 1);
-    if (curIdx === removeIdx)       curIdx = -1;
-    else if (curIdx > removeIdx)    curIdx--;
-  }
-  persistJobs();
-
-  // If sibling exists, load it — otherwise reset form
-  if (siblings.length > 0) {
-    const sibIdx = jobs.findIndex(j => j.id === siblings[0].id);
-    if (sibIdx >= 0) { curIdx = -1; loadJobLocal(sibIdx); }
-    else newEst();
+  const warn = (r.warnings || []).join('\n');
+  if (mode === 'delete') {
+    removeLocalEstimate(job);
   } else {
-    newEst();
-  }
-
-  renderBoard();
-  renderEstList();
-  renderJobsList();
-  showToast('🗑 ' + (job.id || 'Estimate') + ' deleted');
-
-  // Sync to cloud — deleteJob on server now purges all related sheets
-  const _delJobId = job.jobId || job.id.split('-')[0];
-  if (settings.scriptUrl && job.id) {
-    try {
-      await cloudCall({
-        action: 'deleteJob',
-        data: {
-          estimateId: job.id,
-          jobId:      _delJobId
-        }
-      });
-      // Also delete any job costs for this estimate from local cache
-      const jobCostData = JSON.parse(localStorage.getItem('fp_jobCosts') || '{}');
-      const prefix = job.id.split('-')[0];
-      if (jobCostData[prefix]) {
-        const costsToDelete = jobCostData[prefix].costs.filter(c => c.estimateId === job.id);
-        costsToDelete.forEach(c => {
-          cloudCall({ action: 'deleteJobCost', data: { costId: c.id } }).catch(() => {});
-        });
-        const remainingEstimates = jobs.filter(j => j.id && j.id.split('-')[0] === prefix);
-        if (remainingEstimates.length === 0) {
-          delete jobCostData[prefix];
-          localStorage.setItem('fp_jobCosts', JSON.stringify(jobCostData));
-        }
-      }
-    } catch(e) {
-      console.warn('Cloud delete failed:', e.message);
+    const j = jobs.find(x => x.id === job.id);
+    if (j) {
+      j.propStatus = 'Void'; j.cloudStatus = 'Void';
+      j.voidedAt = r.voidedAt || new Date().toISOString(); j.voidReason = reason;
+      j.voidPreviousStatus = r.previousStatus || ''; j.calendarEventId = '';
+      persistJobs();
+      if (curIdx >= 0 && jobs[curIdx] === j) loadJobLocal(curIdx);
+      renderBoard(); renderEstList(); renderJobsList();
     }
+    showToast(job.id + ' voided');
   }
-
-  // Remove linked invoices from local array if this was the last estimate for the job
-  const _remainingForJob = jobs.filter(j => j.id && j.id.split('-')[0] === _delJobId);
-  if (_remainingForJob.length === 0 && typeof invoices !== 'undefined') {
-    const beforeCount = invoices.length;
-    invoices = invoices.filter(inv => {
-      const invJob = String(inv['Job ID'] || inv.jobId || '').split('-')[0];
-      return invJob !== _delJobId;
-    });
-    if (invoices.length < beforeCount) {
-      renderInvoicesTab && renderInvoicesTab();
-    }
-  }
-
-  // Silently confirm from cloud after a moment
+  if (warn) alert(warn);
   if (settings.scriptUrl) setTimeout(() => loadCloud(), 1500);
 }
 
-// forceDelete — bypasses all status/invoice locks, for test data cleanup
-async function forceDelete() {
-  // _pendingDelete may be null if blocked before it was set — get job from curIdx
-  const job = (_pendingDelete && _pendingDelete.job) || (curIdx >= 0 ? jobs[curIdx] : null);
-  const jobIdx = (_pendingDelete && _pendingDelete.jobIdx !== undefined) ? _pendingDelete.jobIdx : curIdx;
-  if (!job) { closeM('mDeleteEstimate'); return; }
-  _pendingDelete = { job, jobIdx };
-  executeDelete();
+function removeLocalEstimate(job) {
+  const open = curIdx >= 0 ? jobs[curIdx] : null;
+  const i = jobs.indexOf(job) >= 0 ? jobs.indexOf(job) : jobs.findIndex(x => job.id && x.id === job.id);
+  if (i < 0) return;
+  jobs.splice(i, 1);
+  if (typeof bomList !== 'undefined' && job.id) bomList = bomList.filter(b => b.estimateId !== job.id);
+  persistJobs();
+  if (open && open !== job && jobs.indexOf(open) >= 0) curIdx = jobs.indexOf(open);
+  else {
+    curIdx = -1;
+    const num = String(job.id || '').split('-')[0];
+    const sib = num ? jobs.findIndex(x => String(x.id || '').split('-')[0] === num) : -1;
+    if (sib >= 0) loadJobLocal(sib); else newEst();
+  }
+  renderBoard(); renderEstList(); renderJobsList();
+  showToast((job.id || 'Estimate') + ' deleted');
+}
+
+async function restoreCurrentLetter() {
+  const job = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!job || job.propStatus !== 'Void' || _delBusy) return;
+  if (!confirm('Restore ' + job.id + '?\n\nIt returns to its earlier status. Links that were turned off stay off, and the calendar event is not put back.')) return;
+  _delBusy = true;
+  let r;
+  try { r = await cloudCall({ action: 'restoreLetter', data: { estimateId: job.id } }); }
+  catch (e) { r = { error: 'Could not reach the cloud (' + e.message + ').' }; }
+  _delBusy = false;
+  if (!r.success) { alert('Not restored.\n\n' + (r.error || 'The cloud did not confirm.')); return; }
+  job.propStatus = r.status; job.cloudStatus = r.status;
+  job.voidedAt = ''; job.voidReason = ''; job.voidPreviousStatus = '';
+  persistJobs();
+  loadJobLocal(jobs.indexOf(job));
+  renderBoard(); renderEstList(); renderJobsList();
+  alert(job.id + ' restored to ' + r.status + '.' + (r.hadSchedule ? '\n\nIt had an install date. Check the schedule and book the calendar again.' : ''));
+}
+
+// Letters deleted in the cloud are dropped from this device.
+function withoutRemoved(list, removed) {
+  const gone = new Set(removed || []);
+  return gone.size ? list.filter(j => !gone.has(String(j.id || '').trim())) : list;
+}
+
+// The estimator panel for a voided letter: say so, offer Restore, hide the workflow steps.
+function showVoidState(job) {
+  const isVoid = !!(job && job.propStatus === 'Void');
+  const box = document.getElementById('wf_void');
+  if (!box) return;
+  box.style.display = isVoid ? 'block' : 'none';
+  ['wf_send','wf_accept','wf_deposit','wf_schedule','wf_progress','wf_complete','wf_invoice','wf_payment'].forEach(i => {
+    const el = document.getElementById(i); if (el) el.style.display = isVoid ? 'none' : '';
+  });
+  document.querySelectorAll('#s-est button[onclick^="convertJob"]').forEach(el => { el.style.display = isVoid ? 'none' : ''; });
+  if (isVoid) ['wf_edit_accept','wf_receipt'].forEach(i => { const el = document.getElementById(i); if (el) el.style.display = 'none'; });
+  const sel = document.getElementById('propStatus');
+  if (sel) sel.disabled = isVoid;
+  if (!isVoid) return;
+  document.getElementById('wf_void_text').textContent = 'VOIDED' + (job.voidedAt ? ' ' + new Date(job.voidedAt).toLocaleDateString('en-US') : '') +
+    (job.voidReason ? ': ' + job.voidReason : '') + (job.totalPaid > 0 ? ' · ' + payMoney(job.totalPaid) + ' received stays on record' : '');
+  document.getElementById('wf_void_rev').style.display = job.depositPaid > 0 ? '' : 'none';
 }
 
 async function boardDeleteEstimate(jobIdx, event) {
@@ -8963,6 +8918,10 @@ let _saveJobRunning = null;   // promise of the save currently running
 let _saveJobQueued  = null;   // promise of the single follow-up save, if any
 
 function saveJob() {
+  if (curIdx >= 0 && jobs[curIdx]?.propStatus === 'Void') {
+    showToast(jobs[curIdx].id + ' is voided. Restore it before saving changes.');
+    return Promise.resolve();
+  }
   if (_saveJobQueued) return _saveJobQueued;
   if (_saveJobRunning) {
     const waitFor = _saveJobRunning;
@@ -10420,7 +10379,7 @@ function updateBadge() {
     Accepted:'b-g', 'Deposit Received':'b-g', Scheduled:'b-o',
     'In Progress':'b-o', 'Ready for Invoice':'b-o',
     Invoiced:'b-b', 'Paid in Full':'b-g',
-    Lost:'b-r', 'On Hold':'b-y'
+    Lost:'b-r', 'On Hold':'b-y', Void:'b-r'
   }[s]||'b-y');
   updateWorkflowButtons(s);
   updateJobCostsPanel(s);
@@ -10517,6 +10476,7 @@ function updateWorkflowButtons(status) {
 
   // Record Final Payment — done if Paid in Full
   mark('wf_payment',  stageIdx >= STAGES.indexOf('Paid in Full'));
+  showVoidState(job);
 }
 
 // ════════════════════════════════════════════════
@@ -10529,7 +10489,8 @@ function noteCloudStatus(estId, st, sent) {
   const i = jobs.findIndex(x => x.id === estId);
   if (i < 0) return;
   const j = jobs[i];
-  const follow = j.propStatus === j.cloudStatus || (sent !== undefined && j.propStatus === sent);
+  // v3.46.0 - a void or a restore made anywhere wins over what this device was holding
+  const follow = st === 'Void' || j.cloudStatus === 'Void' || j.propStatus === j.cloudStatus || (sent !== undefined && j.propStatus === sent);
   j.cloudStatus = st;
   if (follow && j.propStatus !== st) {
     j.propStatus = st;
@@ -10556,7 +10517,7 @@ function applyFreshJob(job, norm) {
    'scheduledDate','scheduledCrew','scheduledTime','scheduleNotes','calendarEventId',
    'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef',
    'totalPaid','balanceDue_calc','depositLocked','depositReversedAt',
-   'unassignedCount','unassignedPaid'].forEach(f => { job[f] = norm[f]; });
+   'unassignedCount','unassignedPaid','voidedAt','voidReason','voidPreviousStatus'].forEach(f => { job[f] = norm[f]; });
   job.payments = Array.isArray(norm.payments) ? norm.payments : [];
   if (norm.contractPrice > 0) { job.contractPrice = norm.contractPrice; job.contractPriceType = norm.contractPriceType; }
   else if (norm.contractPriceType) job.contractPriceType = norm.contractPriceType;
@@ -10623,7 +10584,7 @@ async function loadCloud() {
       const liveScopeNotes    = openId ? (document.getElementById('scopeNotes')?.value    || '') : '';
 
       const cloudIds = new Set(data.jobs.map(j => String(j['Estimate ID'] || j['Job ID'] || '').trim()).filter(Boolean));
-      const localOnlyJobs = jobs.filter(j => {
+      const localOnlyJobs = withoutRemoved(jobs, data.removedIds).filter(j => {
         const id = String(j.id || '').trim();
         return id && !cloudIds.has(id);
       });
@@ -10707,6 +10668,10 @@ async function loadCloud() {
           }
         } else {
           curIdx = -1;
+          if (onEstimatorTab && (data.removedIds || []).indexOf(openId) >= 0) {   // v3.46.0
+            newEst();
+            alert(openId + ' was deleted. It has been cleared from this screen.');
+          }
         }
       }
 
@@ -11051,7 +11016,8 @@ function renderBoard() {
       bc.appendChild(card);
     });
   });
-  document.getElementById('boardSum').textContent = jobs.length + ' total';
+  const voidN = jobs.filter(j => j.propStatus === 'Void').length;
+  document.getElementById('boardSum').textContent = (jobs.length - voidN) + ' total' + (voidN ? ' · ' + voidN + ' voided' : '');
 }
 
 async function boardMoveJob(jobIdx, newStage) {
@@ -11981,7 +11947,7 @@ function lookupJobSummary(prefixArg) {
   // Filter jobs matching this prefix
   const matches = jobs.filter(j => {
     const jPrefix = (j.jobPrefix || j.id || '').toString().split('-')[0].trim();
-    return jPrefix === prefix;
+    return jPrefix === prefix && j.propStatus !== 'Void';
   });
 
   if (matches.length === 0) {
@@ -14273,7 +14239,7 @@ function renderCalendar() {
     const crew  = j.scheduledCrew || '';
     const status= String(j.propStatus || '');
     if (!date) return;
-    if (status === 'Lost' || status === 'Paid in Full') return;
+    if (status === 'Lost' || status === 'Paid in Full' || status === 'Void') return;
     if (selectedCrew && crew !== selectedCrew) return;
     if (!jobMap[date]) jobMap[date] = [];
     jobMap[date].push(j);
@@ -14446,6 +14412,7 @@ function checkCrewConflict() {
     return jCrew === crew &&
            jDate === date &&
            jStatus !== 'Lost' &&
+           jStatus !== 'Void' &&
            jStatus !== 'Paid in Full';
   });
 
@@ -16802,7 +16769,9 @@ function renderInvoicesTab() {
   // the job was paid in full. Now this checks the matching job's real
   // totalPaid against the contract price first, and only falls back to the
   // stored fields when there's no matching job to calculate from.
+  const isVoidInv = i => !isManualInvoice(i) && getLiveJob(i)?.propStatus === 'Void';
   const getStatus = i => {
+    if (isVoidInv(i)) return 'Void';
     if (isManualInvoice(i)) { const ms = i['Payment Status'] || ''; return VALID_STATUSES.includes(ms) ? ms : 'Unpaid'; }   // v3.28.0
     const match = getLiveJob(i);
     const cp    = safeContract(i);
@@ -16815,6 +16784,7 @@ function renderInvoicesTab() {
     return VALID_STATUSES.includes(s) ? s : 'Unpaid';
   };
   const safeAmt = i => {
+    if (isVoidInv(i)) return 0;
     if (isManualInvoice(i)) return Number(i['Amount Due']) || 0;   // v3.28.0
     const match = getLiveJob(i);
     const cp    = safeContract(i);
@@ -16844,16 +16814,17 @@ function renderInvoicesTab() {
   });
 
   // Total billed = sum of contract prices across all invoices
-  const totalAmt = invoices.reduce((s,i) => s + safeContract(i), 0);
+  const totalAmt = invoices.reduce((s,i) => s + (isVoidInv(i) ? 0 : safeContract(i)), 0);
 
   // Collected = contract price of fully paid invoices
   const collectedAmt = invoices
     .filter(i => getStatus(i) === 'Paid in Full')
-    .reduce((s,i) => s + safeContract(i), 0);
-
+    .reduce((s,i) => s + safeContract(i), 0)
+    // money actually received on a voided letter still counts as collected
+    + invoices.filter(isVoidInv).reduce((s,i) => s + letterMoney(getLiveJob(i)).paid, 0);
   // Outstanding = Amount Due on unpaid/partial invoices
   const outstandingAmt = invoices
-    .filter(i => getStatus(i) !== 'Paid in Full')
+    .filter(i => getStatus(i) !== 'Paid in Full' && getStatus(i) !== 'Void')
     .reduce((s,i) => s + safeAmt(i), 0);
 
   document.getElementById('inv_stat_total').textContent       = '$' + Math.round(totalAmt).toLocaleString();
@@ -18643,6 +18614,7 @@ function renderPricingIntel() {
     const cc = Number(j.calc_final || j.finalPrice) || 0;
     if (lf < 1 || cc < 1) return false;
     const s  = (j.propStatus || j.proposalStatus || 'Draft').trim();
+    if (s === 'Void') return false;
     if (statusF === 'won'       && !WON_S.has(s))  return false;
     if (statusF === 'committed' && !COMM_S.has(s)) return false;
     const pm = (j.payMethod || 'CC').trim();
@@ -19173,7 +19145,7 @@ function renderBreakdownFromJobs(tbodyId, theadId, field, label) {
 
   const map = {};
   jobs.forEach(j => {
-    if (!j.id) return;
+    if (!j.id || j.propStatus === 'Void') return;
     // Use savedAt for date filtering — consistent with renderKPIs approach
     const dateStr = j.savedAt || '';
     const d = dateStr ? new Date(dateStr) : null;
