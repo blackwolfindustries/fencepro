@@ -1413,6 +1413,7 @@ function applyTheme(raw) {
       <div style="font-size:14px;font-weight:700;color:#FCA5A5;margin-bottom:4px">Access Denied</div>
       <div style="font-size:12px;color:rgba(255,255,255,.5)" id="auth_denied_email"></div>
       <div style="font-size:12px;color:rgba(255,255,255,.4);margin-top:8px">Contact Anthony to request access.</div>
+      <button onclick="showSignIn('')" style="margin-top:12px;background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:6px 14px;cursor:pointer">Try another account</button>
     </div>
 
   </div>
@@ -1443,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.50.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.51.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2824,11 +2825,6 @@ function applyTheme(raw) {
         <div class="f s2">
           <label>YOUR ADDRESS</label>
           <input id="companyAddr" placeholder="123 Main St, Commack NY 11725" oninput="saveSettings()">
-        </div>
-        <div class="f s2">
-          <label>🔑 API SECURITY KEY</label>
-          <input id="apiKey" type="password" placeholder="API key" oninput="saveSettings()"
-            style="font-family:var(--mono);font-size:12px">
         </div>
       </div>
       <div class="fr mt6">
@@ -6071,7 +6067,8 @@ let jobs = (() => {
   }
 })();
 let parts    = JSON.parse(localStorage.getItem('fp_parts')    || '[]');
-let settings = { apiKey: 'fp_bwi_2026_xK9mQpLvNzRtWjYd', ...JSON.parse(localStorage.getItem('fp_settings') || '{}') };
+let settings = JSON.parse(localStorage.getItem('fp_settings') || '{}');
+if ('apiKey' in settings) { delete settings.apiKey; localStorage.setItem('fp_settings', JSON.stringify(settings)); }   // v3.51.0 - no key on the device
 let curIdx = -1;
 let photos = [];  // [{dataUrl, name, uploaded}]
 let docs   = [];  // [{name, driveUrl, docType, uploadedAt, uploading}]
@@ -6563,11 +6560,9 @@ function showApp() {
 // ── Auth constants — hardcoded so login works on ANY device/browser ──
 const OWNER_EMAIL  = 'anthonyd@blackwolfindustriesli.com';
 const AUTH_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyV-y9YMwfl6181-xLaFoiJHvsn5QT1GAER-VJc533_Ifc-WYzNmTXyXpDq1JBi-RsI/exec';
-const AUTH_API_KEY    = 'fp_bwi_2026_xK9mQpLvNzRtWjYd';
 
 // ── Self-heal: default Setup's cloud Script URL to the same deployment ──
-// login already uses on every device, the same way `apiKey` already
-// defaults in code. Without this, a device that never had the Setup-tab
+// login already uses on every device. Without this, a device that never had the Setup-tab
 // Script URL entered by hand (or lost it — e.g. iOS Safari clearing site
 // data) silently runs on local/hardcoded defaults with no visible error,
 // which is how a phone/iPad can show stale supplier delivery fees, fence
@@ -6668,71 +6663,81 @@ function saveAllowedEmails(emails) {
 }
 
 const AUTH_SESSION_KEY = 'fp_auth_session';
-const AUTH_SESSION_TTL = 24 * 60 * 60 * 1000; // 24 hours
-
-function checkAuthSession() {
+// v3.51.0 - the backend checks the Google sign-in and gives this device a pass (14 days).
+// There is no key in this file.
+function getSession() {
   try {
-    const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
-    if (!session) return false;
-    if (Date.now() > session.expires) {
-      localStorage.removeItem(AUTH_SESSION_KEY);
-      return false;
-    }
-    if (!getAllowedEmails().includes(session.email.toLowerCase())) return false;
-    return true;
-  } catch(e) { return false; }
+    const s = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+    return s && s.pass && Date.now() < s.expires ? s : null;
+  } catch(e) { return null; }
+}
+function checkAuthSession() { return !!getSession(); }
+// Was this page opened already signed in? If not, it reloads once sign-in succeeds.
+const _startedSignedIn = checkAuthSession();
+let _signInWait = null, _signInDone = null, _authHide = null;
+
+function saveAuthSession(r) {
+  localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({
+    email: r.email, name: r.name || '', pass: r.pass, expires: r.expires, loggedInAt: new Date().toISOString()
+  }));
 }
 
-function saveAuthSession(email, name) {
-  const session = {
-    email,
-    name,
-    expires: Date.now() + AUTH_SESSION_TTL,
-    loggedInAt: new Date().toISOString()
-  };
-  localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+// Forget a pass the cloud has refused (unless a newer one has already replaced it).
+function dropSession(pass) {
+  const s = getSession();
+  if (s && s.pass === pass) localStorage.removeItem(AUTH_SESSION_KEY);
+}
+
+function showSignIn(msg) {
+  const screen = document.getElementById('auth_screen');
+  if (!screen) return;
+  clearTimeout(_authHide);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  screen.style.display = 'flex';
+  screen.style.opacity = '1';
+  document.getElementById('auth_btn_wrap').style.display = '';
+  document.getElementById('auth_denied').style.display = 'none';
+  document.getElementById('auth_msg').textContent = msg;
+  const slot = screen.querySelector('.g_id_signin');
+  if (slot && !slot.firstChild && window.google?.accounts?.id) {
+    google.accounts.id.initialize({ client_id: document.getElementById('g_id_onload').dataset.client_id, callback: handleGoogleLogin });
+    google.accounts.id.renderButton(slot, { type: 'standard', size: 'large', theme: 'filled_blue', text: 'sign_in_with', width: 280 });
+  }
+}
+
+// Used mid-work: the page is not reloaded, so nothing on screen is lost.
+function waitForSignIn() {
+  if (!_signInWait) {
+    _signInWait = new Promise(done => { _signInDone = done; });
+    showSignIn('Please sign in again. What is on your screen is kept.');
+  }
+  return _signInWait;
 }
 
 async function handleGoogleLogin(response) {
+  const msg = document.getElementById('auth_msg');
   try {
-    const payload = JSON.parse(atob(response.credential.split('.')[1]));
-    const email   = payload.email || '';
-    const name    = payload.name  || '';
-
-    document.getElementById('auth_msg').textContent = 'Verifying access...';
-
-    // Owner always allowed — no cloud call needed
-    if (email.toLowerCase() === OWNER_EMAIL.toLowerCase()) {
-      saveAuthSession(email, name);
-      launchApp();
-      return;
-    }
-
-    // Read scriptUrl and apiKey from hardcoded constants — always available on any device
-    const scriptUrl = AUTH_SCRIPT_URL;
-    const apiKey    = AUTH_API_KEY;
-
-    if (!scriptUrl) {
-      showAccessDenied(email);
-      return;
-    }
-
-    // Verify against Apps Script
-    const res  = await fetch(scriptUrl, {
+    msg.textContent = 'Verifying access...';
+    const res  = await fetch(settings.scriptUrl || AUTH_SCRIPT_URL, {
       method:  'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body:    JSON.stringify({ action: 'verifyAccess', key: apiKey, data: { email } })
+      body:    JSON.stringify({ action: 'signIn', data: { credential: response.credential } })
     });
     const data = await res.json();
-
-    if (data.allowed) {
-      saveAuthSession(email, name);
+    if (data.allowed && data.pass) {
+      saveAuthSession(data);
+      if (!_startedSignedIn) { msg.textContent = 'Signed in. Loading...'; location.reload(); return; }
       launchApp();
+      if (_signInDone) { const done = _signInDone; _signInWait = _signInDone = null; done(); }
+    } else if (data.success && data.allowed === false) {
+      showAccessDenied(data.email);
     } else {
-      showAccessDenied(email);
+      msg.textContent = data.error === 'Unauthorized'
+        ? 'The cloud backend has not been updated yet. Publish Code38, then try again.'
+        : (data.error || 'Sign-in failed. Please try again.');
     }
   } catch(e) {
-    document.getElementById('auth_msg').textContent = 'Login error — please try again';
+    msg.textContent = 'Could not reach the cloud. Check your connection and try again.';
     console.error('Auth error:', e);
   }
 }
@@ -6749,17 +6754,27 @@ function launchApp() {
   if (screen) {
     screen.style.transition = 'opacity .3s';
     screen.style.opacity = '0';
-    setTimeout(() => { screen.style.display = 'none'; }, 300);
+    clearTimeout(_authHide);
+    _authHide = setTimeout(() => { screen.style.display = 'none'; }, 300);
   }
   // Show logged-in user in statusbar
   try {
-    const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || 'null');
+    const session = getSession();
     const sbUser  = document.getElementById('sb_user');
     if (session && sbUser) sbUser.textContent = session.email;
   } catch(e) {}
 }
 
-function logout() {
+async function logout() {
+  const s = getSession();
+  if (s) {
+    try {
+      await Promise.race([
+        fetch(settings.scriptUrl || AUTH_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'signOut', pass: s.pass }) }),
+        new Promise(r => setTimeout(r, 5000))
+      ]);
+    } catch(e) {}
+  }
   localStorage.removeItem(AUTH_SESSION_KEY);
   location.reload();
 }
@@ -6818,8 +6833,7 @@ document.addEventListener('DOMContentLoaded', () => {
     (async () => {
       try {
         const url = settings.scriptUrl;
-        const res = await fetch(url + '?action=getAll&key=' + encodeURIComponent(settings.apiKey || ''));
-        const data = await res.json();
+        const data = await cloudCall({ action: 'getAll' });
 
         if (data.error || !data.jobs) throw new Error(data.error || 'getAll returned no jobs');
 
@@ -6880,7 +6894,6 @@ document.addEventListener('DOMContentLoaded', () => {
           if (s.companyPhone) settings.companyPhone = s.companyPhone;
           if (s.companyEmail) settings.companyEmail = s.companyEmail;
           if (s.companyAddr)  settings.companyAddr  = s.companyAddr;
-          if (s.apiKey)       settings.apiKey       = s.apiKey;
           if (s.theme)        { settings.theme = typeof s.theme === 'string' ? s.theme : JSON.stringify(s.theme); refreshThemeFromSettings(); } // v3.25.0
           if (s.templates)    { try { localStorage.setItem('fp_templates',       JSON.stringify(typeof s.templates === 'string' ? JSON.parse(s.templates) : s.templates)); } catch(e) {} }
           if (s.emailTemplates) { try { localStorage.setItem('fp_email_templates', JSON.stringify(typeof s.emailTemplates === 'string' ? JSON.parse(s.emailTemplates) : s.emailTemplates)); } catch(e) {} }
@@ -7403,7 +7416,7 @@ function clearAllLocalEstimates() {
 
 function exportFullSystem() {
   const snapshot = {};
-  const fpKeys = Object.keys(localStorage).filter(k => k.startsWith('fp_'));
+  const fpKeys = Object.keys(localStorage).filter(k => k.startsWith('fp_') && k !== 'fp_auth_session');
   fpKeys.forEach(k => {
     try { snapshot[k] = JSON.parse(localStorage.getItem(k)); }
     catch { snapshot[k] = localStorage.getItem(k); }
@@ -7438,7 +7451,7 @@ function importFullSystem(file) {
       if (!payload.data) { alert('Invalid backup file — missing data block'); return; }
       const data = payload.data;
       let count = 0;
-      Object.keys(data).forEach(k => {
+      Object.keys(data).filter(k => k !== 'fp_auth_session').forEach(k => {
         try {
           const existing = localStorage.getItem(k);
           if (existing && Array.isArray(data[k]) && Array.isArray(JSON.parse(existing))) {
@@ -7629,8 +7642,7 @@ async function loadCloudJobCosts() {
   const url = settings.scriptUrl;
   if (!url) return;
   try {
-    const res = await fetch(url + '?action=getJobCosts&key=' + encodeURIComponent(settings.apiKey || ''));
-    const data = await res.json();
+    const data = await cloudCall({ action: 'getJobCosts' });
     if (!data.costs || !Array.isArray(data.costs)) return;
 
     // Group cloud costs by estimateId (new model)
@@ -10566,25 +10578,35 @@ async function cloudCall(payload) {
   // status changes from copies that do not say so.
   if (payload && (payload.action === 'updateStatus' || payload.action === 'saveJob')) payload = { ...payload, data: { ...payload.data, lv: 1 } };
 
-  // Inject API key into every request
-  const securePayload = { ...payload, key: settings.apiKey || '' };
+  // v3.51.0 - every request carries this device's sign-in pass. A refused request was not
+  // carried out, so after signing in again it is safe to send it once more.
+  for (let tries = 0; ; tries++) {
+    let s = getSession();
+    if (!s) {
+      if (!_startedSignedIn) return new Promise(() => {});   // the sign-in screen is up; the page reloads after it
+      await waitForSignIn();
+      s = getSession();
+      if (!s) throw new Error('Not signed in');
+    }
 
-  const res = await fetch(url, {
-    method:  'POST',
-    headers: { 'Content-Type': 'text/plain' },
-    body:    JSON.stringify(securePayload)
-  });
+    const res = await fetch(url, {
+      method:  'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body:    JSON.stringify({ ...payload, pass: s.pass })
+    });
 
-  if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
 
-  const text = await res.text();
-  try {
-    const parsed = JSON.parse(text);
+    const text = await res.text();
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch(e) {
+      console.warn('Non-JSON response from Apps Script:', text.substring(0, 200));
+      return { success: true, warning: 'Response was not JSON — check Apps Script logs' };
+    }
+    if (parsed && parsed.code === 'SIGN_IN' && tries < 2) { dropSession(s.pass); continue; }
     try { noteCloudAnswer(payload, parsed); } catch (e) { console.warn('noteCloudAnswer', e); }
     return parsed;
-  } catch(e) {
-    console.warn('Non-JSON response from Apps Script:', text.substring(0, 200));
-    return { success: true, warning: 'Response was not JSON — check Apps Script logs' };
   }
 }
 
@@ -10593,8 +10615,7 @@ async function loadCloud() {
   if (!url) { status('Not connected — configure in Setup tab'); return; }
   setCloud('saving','Loading from cloud...');
   try {
-    const res = await fetch(url + '?action=getJobs&key=' + encodeURIComponent(settings.apiKey || ''));
-    const data = await res.json();
+    const data = await cloudCall({ action: 'getJobs' });
     if (data.error || !data.jobs) {   // v3.45.0 - say so; never carry on as if the load worked
       const why = data.error || 'No jobs returned';
       setCloud('', 'Cloud load failed — ' + why);
@@ -10732,17 +10753,13 @@ async function testConnection() {
   if (!url) { el.textContent = '✗ No URL entered'; el.style.color='var(--red)'; return; }
   el.textContent = 'Testing...'; el.style.color='var(--text3)';
   try {
-    const res  = await fetch(url + '?key=' + encodeURIComponent(settings.apiKey || ''));
-    const data = await res.json();
+    const data = await cloudCall({ action: 'whoAmI' });
     if (data.status) {
-      el.textContent = '✓ Connected: ' + data.status;
+      el.textContent = '✓ Connected: ' + data.status + ' · signed in as ' + data.email + ' · old key ' + (data.oldKeyOn ? 'ON' : 'OFF');
       el.style.color = 'var(--green)';
       setCloud('connected','Connected');
-    } else if (data.error === 'Unauthorized') {
-      el.textContent = '✗ API key mismatch — check Setup';
-      el.style.color = 'var(--red)';
     } else {
-      el.textContent = '✗ Unexpected response';
+      el.textContent = '✗ ' + (data.error || 'Unexpected response');
       el.style.color = 'var(--red)';
     }
   } catch(e) {
@@ -10854,7 +10871,6 @@ function saveSettings() {
   settings.companyPhone = val('companyPhone');
   settings.companyEmail = val('companyEmail');
   settings.companyAddr  = val('companyAddr');
-  settings.apiKey       = val('apiKey') || settings.apiKey || 'fp_bwi_2026_xK9mQpLvNzRtWjYd';
   localStorage.setItem('fp_settings', JSON.stringify(settings));
   updateCloudStatus();
   clearTimeout(window._settingsSyncTimer);
@@ -10871,8 +10887,6 @@ function loadSettings() {
   if (settings.companyPhone) document.getElementById('companyPhone').value = settings.companyPhone;
   if (settings.companyEmail) document.getElementById('companyEmail').value = settings.companyEmail;
   if (settings.companyAddr)  document.getElementById('companyAddr').value  = settings.companyAddr;
-  const apiKeyEl = document.getElementById('apiKey');
-  if (apiKeyEl) apiKeyEl.value = settings.apiKey || 'fp_bwi_2026_xK9mQpLvNzRtWjYd';
 }
 
 // Pull settings from Google Sheet — called on startup
@@ -10908,8 +10922,6 @@ async function loadCloudSettings() {
         localStorage.setItem('fp_email_templates', JSON.stringify(t));
       } catch(e) {}
     }
-    // Restore apiKey from cloud if missing locally
-    if (s.apiKey) settings.apiKey = s.apiKey;
     // v3.25.0 - theme picked on another device
     if (s.theme) { settings.theme = typeof s.theme === 'string' ? s.theme : JSON.stringify(s.theme); refreshThemeFromSettings(); }
 
@@ -16827,8 +16839,7 @@ async function loadInvoicesTab() {
   // 2. Backfill Contract Price from fp_jobs where missing
   if (settings.scriptUrl) {
     try {
-      const res  = await fetch(settings.scriptUrl + '?action=getInvoices&key=' + encodeURIComponent(settings.apiKey || ''));
-      const data = await res.json();
+      const data = await cloudCall({ action: 'getInvoices' });
       if (data.invoices && Array.isArray(data.invoices)) {
         // Build set of locally-known invoice IDs so we can detect deletions
         const localIds    = new Set(invoices.map(i => String(i['Invoice ID']||i.invoiceId||'').trim()).filter(Boolean));
