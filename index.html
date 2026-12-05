@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.51.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.52.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4281,15 +4281,17 @@ function applyTheme(raw) {
   </div>
 </div>
 
-<!-- v3.21.0 — Schedule an estimate visit directly from a Contact, before any
-     job/estimate record exists. Reuses the same Google Calendar plumbing as
-     the job-install scheduler above (via a new, separate backend action so
-     the working install-scheduling code is never touched). -->
+<!-- v3.52.0 — Estimate visits for a contact: any number of appointments, each with its own
+     calendar entry. -->
 <div class="moverlay hidden" id="mScheduleEstimate">
-  <div class="mbox" style="max-width:420px">
-    <div class="mtitle">📅 Schedule Estimate Visit</div>
+  <div class="mbox" style="max-width:460px">
+    <div class="mtitle">📅 Estimate Visits</div>
     <div id="estsched_who" style="font-size:12px;color:var(--text3);margin-bottom:8px"></div>
-    <input type="hidden" id="estsched_uid">
+    <div id="estsched_list" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px"></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+      <div id="estsched_formtitle" style="font-size:13px;font-weight:700;color:var(--navy);flex:1">New appointment</div>
+      <button class="btn btn-sm" id="estsched_new_btn" style="font-size:11px;display:none" onclick="apptNew()">+ New appointment instead</button>
+    </div>
     <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:4px">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="f">
@@ -4301,15 +4303,19 @@ function applyTheme(raw) {
           <input type="time" id="estsched_time" value="10:00">
         </div>
       </div>
+      <div class="f" id="estsched_addr_wrap">
+        <label>ADDRESS</label>
+        <select id="estsched_addr"></select>
+      </div>
       <div class="f">
         <label>NOTES (optional)</label>
         <input id="estsched_notes" placeholder="What they want quoted, access details...">
       </div>
+      <div id="estsched_err" style="font-size:12px;color:var(--red)"></div>
     </div>
     <div class="mactions">
-      <button class="btn" id="estsched_cancel_btn" style="color:var(--red);border-color:var(--red);margin-right:auto;display:none" onclick="cancelScheduledEstimate()">Cancel Appointment</button>
       <button class="btn" onclick="closeM('mScheduleEstimate')">Close</button>
-      <button class="btn btn-a" onclick="confirmScheduleEstimate()">Save &amp; Add to Calendar</button>
+      <button class="btn btn-a" id="estsched_save_btn" onclick="confirmScheduleEstimate()">Book &amp; Add to Calendar</button>
     </div>
   </div>
 </div>
@@ -6943,6 +6949,7 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('fp_lastCloudLoad', Date.now().toString());
         loadCloudContacts();
         loadCloudJobCosts();
+        loadAppts();
 
       } catch(e) {
         console.warn('getAll startup failed — falling back to sequential load:', e);
@@ -6950,7 +6957,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadCloudSettings()
           .then(() => { populateFenceTypes(); populateMaterialDropdown(); populateSuppliers && populateSuppliers(); initParts(); populateCrewDropdown && populateCrewDropdown(); return loadCloud(); })
           .then(() => loadCloudContacts())
-          .then(() => { updateContactsStatus(); renderBoard(); renderEstList(); renderJobsList(); renderParts(); assembleId(); recalc(); loadContacts(); })
+          .then(() => { updateContactsStatus(); renderBoard(); renderEstList(); renderJobsList(); renderParts(); assembleId(); recalc(); loadContacts(); loadAppts(); })
           .catch(() => { populateFenceTypes(); populateMaterialDropdown(); initParts(); renderBoard(); renderEstList(); renderJobsList(); renderParts(); assembleId(); recalc(); loadContacts(); });
       }
     })();
@@ -7019,7 +7026,7 @@ function show(id) {
     // Refresh from cloud if data is stale (> 2 min old)
     if (settings.scriptUrl && _cloudDataAge() > 120000) loadCloud().then(() => { renderBoard(); renderEstList(); }).catch(()=>{});
   }
-  if (id === 'jobs')      { updateSortIcons(); renderCRM(); }
+  if (id === 'jobs')      { updateSortIcons(); renderCRM(); loadAppts(); }
   if (id === 'vparts')    { vpOnShow(); }   // v3.32.0
   if (id === 'summary')   {
     // Restore search input to last searched job
@@ -7075,7 +7082,7 @@ function show(id) {
       loadInvoicesTab();
     }
   }
-  if (id === 'calendar') renderCalendar();
+  if (id === 'calendar') { renderCalendar(); loadAppts(); }
   if (id === 'setup')   SUPPLIERS = buildSuppliersMap();
 }
 
@@ -7210,6 +7217,8 @@ function validateRequired() {
 // ════════════════════════════════════════════════
 let contacts = [];
 let contactsLoaded = false;
+let appts = [];   // v3.52.0 - estimate appointments; the cloud copy is the real one, this is the last one seen
+try { const kept = JSON.parse(localStorage.getItem('fp_appts') || '[]'); if (Array.isArray(kept)) appts = kept; } catch (e) {}
 let dropdownIdx = -1;
 
 // ── CONTACT BACKUP / RESTORE ──────────────────────────────
@@ -12634,15 +12643,7 @@ function renderCRM() {
     const createdDisplay = fmtCreatedDate(c.createdAt);
     const propCount = getContactProps(c).length;   // v3.26.0 - additional properties
 
-    // v3.21.0 — small badge showing a booked estimate visit, if one exists
-    let apptBadge = '';
-    if (c.estApptDateTime) {
-      const [apptD, apptT] = c.estApptDateTime.split('T');
-      const apptDate = new Date(apptD + 'T12:00:00');
-      const apptDateStr = isNaN(apptDate.getTime()) ? apptD : apptDate.toLocaleDateString('en-US', {month:'short', day:'numeric'});
-      const apptTimeStr = apptT ? new Date('2000-01-01T' + apptT).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'}) : '';
-      apptBadge = `<div style="font-size:10px;color:var(--blue);font-weight:600">📅 Estimate: ${escHtml(apptDateStr)}${apptTimeStr ? ', ' + escHtml(apptTimeStr) : ''}</div>`;
-    }
+    const apptBadge = apptBadgeHtml(c.uid);   // v3.52.0
 
     return `<tr style="${rowStyle}" data-uid="${escHtml(c.uid || '')}">
       <td>
@@ -12666,7 +12667,7 @@ function renderCRM() {
           <button class="btn btn-a btn-sm" style="padding:3px 8px;font-size:11px"
             onclick="crmStartEstimate('${escHtml(c.uid || '')}')">+ Estimate</button>
           <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;color:var(--blue);border-color:var(--blue)"
-            onclick="openScheduleEstimateForContact('${escHtml(c.uid || '')}')">📅 ${c.estApptDateTime ? 'Reschedule' : 'Schedule'}</button>
+            onclick="openScheduleEstimateForContact('${escHtml(c.uid || '')}')">📅 Schedule</button>
           <button class="btn btn-sm" style="padding:3px 8px;font-size:11px"
             onclick="openEditContact('${escHtml(c.uid || '')}')">Edit</button>
           <button class="btn btn-sm" style="padding:3px 8px;font-size:11px;color:${inactive?'var(--green)':'var(--red)'}"
@@ -13566,9 +13567,8 @@ function crmStartEstimate(uid) {
   // v3.21.1 — carry over any notes taken when the estimate visit was booked
   // (what they want quoted, access details, etc.) so they aren't stranded
   // back on the Contacts screen once the estimate itself is being built.
-  if (c.estApptNotes && c.estApptNotes.trim()) {
-    document.getElementById('internalNotes').value = 'Estimate visit notes: ' + c.estApptNotes.trim();
-  }
+  const visitNotes = apptNotesFor(c.uid);   // v3.52.0
+  if (visitNotes) document.getElementById('internalNotes').value = visitNotes;
 
   assembleId();
   refreshPropPicker();   // v3.26.0
@@ -13576,111 +13576,248 @@ function crmStartEstimate(uid) {
   });   // end startNewEstimate callback
 }
 
-// v3.21.0 — Schedule an estimate (site visit) appointment straight from a
-// Contact, before a job/estimate record exists. Reuses the same Google
-// Calendar plumbing the job-install scheduler already relies on (see
-// createEstimateAppointment() in Code.gs) via its own backend action, so
-// nothing about the existing, working install-scheduling flow is touched.
-function openScheduleEstimateForContact(uid) {
-  const c = contacts.find(x => x.uid === uid);
-  if (!c) return;
+// ════════════════════════════════════════════════
+// ESTIMATE APPOINTMENTS (v3.52.0)
+// A contact can have any number of visits. Each one is its own record in the cloud with its
+// own calendar entry. Nothing shows as booked until the cloud confirms it.
+// ════════════════════════════════════════════════
+let _ap = { uid: '', editId: '', draftId: '', opts: [], saving: false, confirmId: '', seq: 0 };
+let _apptsError = '';
+let _apptsLoadSeq = 0;
 
-  document.getElementById('estsched_uid').value = uid;
+function apptsFor(uid) {
+  return uid ? appts.filter(a => a.contactUID === uid).sort((a, b) => a.dateTime < b.dateTime ? -1 : a.dateTime > b.dateTime ? 1 : 0) : [];
+}
+function apptIsUpcoming(a) { return a.dateTime.slice(0, 10) >= localYmd(); }
+function apptDateText(dt, withYear) {
+  const [d, t] = String(dt || '').split('T');
+  const day = new Date(d + 'T12:00:00');
+  const ds = isNaN(day.getTime()) ? d : day.toLocaleDateString('en-US', withYear ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' });
+  return ds + (t ? ', ' + apptTimeText(t) : '');
+}
+function apptTimeText(t) {
+  const x = new Date('2000-01-01T' + t);
+  return isNaN(x.getTime()) ? t : x.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+function apptBadgeHtml(uid) {
+  const list = apptsFor(uid);
+  if (!list.length) return '';
+  const up = list.filter(apptIsUpcoming);
+  const text = up.length
+    ? '📅 Visit: ' + apptDateText(up[0].dateTime) + (up.length > 1 ? ' (+' + (up.length - 1) + ' more)' : '')
+    : '📅 Last visit: ' + apptDateText(list[list.length - 1].dateTime);
+  return '<div style="font-size:10px;font-weight:600;color:var(--' + (up.length ? 'blue' : 'text3') + ')">' + escHtml(text) + '</div>';
+}
+// The visit notes closest to today, for pre-filling a new estimate.
+function apptNotesFor(uid) {
+  const now = Date.now();
+  const best = apptsFor(uid).filter(a => String(a.notes || '').trim())
+    .sort((a, b) => Math.abs(new Date(a.dateTime) - now) - Math.abs(new Date(b.dateTime) - now))[0];
+  if (!best) return '';
+  return 'Estimate visit notes (' + apptDateText(best.dateTime) + (best.addr1 ? ', ' + best.addr1 : '') + '): ' + best.notes.trim();
+}
+
+function apptsChanged() {
+  try { localStorage.setItem('fp_appts', JSON.stringify(appts)); } catch (e) {}
+  if (document.getElementById('s-jobs')?.classList.contains('active')) renderCRM();
+  if (document.getElementById('s-calendar')?.classList.contains('active')) renderCalendar();
+  if (!document.getElementById('mScheduleEstimate').classList.contains('hidden')) apptRenderList();
+}
+
+async function loadAppts() {
+  if (!settings.scriptUrl) return false;
+  const seq = ++_apptsLoadSeq;
+  try {
+    const res = await cloudCall({ action: 'getAppointments', data: {} });
+    if (!res || !Array.isArray(res.appointments)) throw new Error((res && res.error) || 'Unexpected response from the server');
+    if (seq !== _apptsLoadSeq) return false;
+    appts = res.appointments;
+    _apptsError = '';
+    apptsChanged();
+    return true;
+  } catch (e) {
+    if (seq !== _apptsLoadSeq) return false;
+    _apptsError = 'Could not load appointments from the cloud: ' + (e && e.message ? e.message : e) + '. What shows here may be out of date.';
+    if (!document.getElementById('mScheduleEstimate').classList.contains('hidden')) apptRenderList();
+    if (document.getElementById('s-calendar')?.classList.contains('active')) showToast('⚠️ ' + _apptsError, 6000);
+    return false;
+  }
+}
+
+function openScheduleEstimateForContact(uid, apptId) {
+  const c = uid ? contacts.find(x => x.uid === uid) : null;
+  if (!c) { showToast('⚠️ That contact could not be found on this device.', 5000); return; }
+  _ap = { uid, editId: '', draftId: '', opts: [], saving: false, confirmId: '', seq: _ap.seq + 1 };
   document.getElementById('estsched_who').textContent = c.name +
     ([c.addr1, c.city].filter(Boolean).join(', ') ? ' — ' + [c.addr1, c.city].filter(Boolean).join(', ') : '');
-
-  if (c.estApptDateTime) {
-    const [d, t] = c.estApptDateTime.split('T');
-    document.getElementById('estsched_date').value = d || '';
-    document.getElementById('estsched_time').value = (t || '10:00').substring(0, 5);
-  } else {
-    document.getElementById('estsched_date').value = '';
-    document.getElementById('estsched_time').value = '10:00';
-  }
-  document.getElementById('estsched_notes').value = c.estApptNotes || '';
-
-  const cancelBtn = document.getElementById('estsched_cancel_btn');
-  if (cancelBtn) cancelBtn.style.display = c.estApptEventId ? '' : 'none';
-
+  if (apptId && appts.some(a => a.apptId === apptId)) apptEdit(apptId); else apptNew();
+  apptRenderList();
   openM('mScheduleEstimate');
+  loadAppts();
 }
 
-function confirmScheduleEstimate() {
-  const uid  = document.getElementById('estsched_uid').value;
-  const date = document.getElementById('estsched_date').value;
-  const time = document.getElementById('estsched_time').value || '10:00';
-  const notes = document.getElementById('estsched_notes').value.trim();
-  if (!date) { alert('Please select a date'); return; }
-
-  const idx = contacts.findIndex(x => x.uid === uid);
-  if (idx < 0) return;
-  const c = contacts[idx];
-  const dateTime = date + 'T' + time;
-  const oldEventId = c.estApptEventId || '';
-
-  const finishLocal = (eventId) => {
-    contacts[idx] = { ...c, estApptDateTime: dateTime, estApptNotes: notes, estApptEventId: eventId || '' };
-    localStorage.setItem('fp_contacts', JSON.stringify(contacts));
-    if (settings.scriptUrl) {
-      cloudCall({ action: 'saveContact', data: contacts[idx] }).catch(() => {});
+function apptAddressOptions(c, current) {
+  const opts = [{ name: 'Main address', label: '', addr1: c.addr1 || '', addr2: c.addr2 || '', city: c.city || '', state: c.state || 'NY', zip: String(c.zip || '') }];
+  getContactProps(c).forEach(p => opts.push({ name: p.label || 'Property', label: p.label || '', addr1: p.addr1 || '', addr2: p.addr2 || '', city: p.city || '', state: p.state || 'NY', zip: String(p.zip || '') }));
+  let pick = 0;
+  if (current) {
+    pick = opts.findIndex(o => propAddrKey(o.addr1, o.addr2) === propAddrKey(current.addr1, current.addr2) && o.city.toLowerCase() === String(current.city || '').toLowerCase());
+    if (pick < 0) {
+      opts.push({ name: 'Address on this appointment', label: current.label || '', addr1: current.addr1 || '', addr2: current.addr2 || '', city: current.city || '', state: current.state || 'NY', zip: current.zip || '' });
+      pick = opts.length - 1;
     }
-    closeM('mScheduleEstimate');
-    renderCRM();
-    const dStr = new Date(date + 'T12:00:00').toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
-    const tStr = new Date('2000-01-01T' + time).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
-    status('✓ Estimate visit scheduled — ' + c.name + ' · ' + dStr + ' · ' + tStr);
-  };
-
-  if (!settings.scriptUrl) {
-    // Offline — save the appointment locally, but there's no calendar to sync to.
-    finishLocal('');
-    showToast('⚠️ Saved locally — connect to the cloud to add this to Google Calendar', 'warn');
-    return;
   }
-
-  cloudCall({ action: 'createEstimateAppointment', data: {
-    custName: c.name || '', phone: c.phone || '',
-    addr: c.addr1 || '', city: c.city || '', state: 'NY', zip: c.zip || '',
-    dateTime, notes, oldEventId,
-  }}).then(res => {
-    if (res?.success) {
-      finishLocal(res.eventId || '');
-      showToast('✓ Added to Google Calendar');
-    } else {
-      finishLocal(''); // still keep the date/notes locally even if the calendar call failed
-      showToast('⚠️ Saved but Calendar failed: ' + (res?.error || 'unknown error'), 'warn');
-    }
-  }).catch(e => {
-    finishLocal('');
-    showToast('⚠️ Saved but Calendar sync failed — check console', 'warn');
-    console.warn('createEstimateAppointment failed:', e);
-  });
+  return { opts, pick };
 }
 
-function cancelScheduledEstimate() {
-  const uid = document.getElementById('estsched_uid').value;
-  const idx = contacts.findIndex(x => x.uid === uid);
-  if (idx < 0) return;
-  const c = contacts[idx];
-  if (!confirm('Cancel the estimate appointment for ' + c.name + '?')) return;
+function apptFillForm(a) {
+  const c = contacts.find(x => x.uid === _ap.uid);
+  if (!c) return;
+  const [d, t] = a ? a.dateTime.split('T') : ['', '10:00'];
+  document.getElementById('estsched_date').value  = d || '';
+  document.getElementById('estsched_time').value  = (t || '10:00').substring(0, 5);
+  document.getElementById('estsched_notes').value = a ? a.notes || '' : '';
+  const { opts, pick } = apptAddressOptions(c, a);
+  _ap.opts = opts;
+  const sel = document.getElementById('estsched_addr');
+  sel.innerHTML = opts.map((o, i) => '<option value="' + i + '">' + propEsc(o.name + (propLine(o) ? ': ' + propLine(o) : ' (no street address)')) + '</option>').join('');
+  sel.value = String(pick);
+  document.getElementById('estsched_addr_wrap').style.display = opts.length > 1 ? '' : 'none';
+  document.getElementById('estsched_formtitle').textContent = a ? 'Change the ' + apptDateText(a.dateTime) + ' appointment' : 'New appointment';
+  document.getElementById('estsched_new_btn').style.display = a ? '' : 'none';
+  document.getElementById('estsched_save_btn').textContent = a ? 'Save Changes' : 'Book & Add to Calendar';
+  document.getElementById('estsched_err').textContent = '';
+}
 
-  const clearLocal = () => {
-    contacts[idx] = { ...c, estApptDateTime: '', estApptNotes: '', estApptEventId: '' };
-    localStorage.setItem('fp_contacts', JSON.stringify(contacts));
-    if (settings.scriptUrl) {
-      cloudCall({ action: 'saveContact', data: contacts[idx] }).catch(() => {});
-    }
-    closeM('mScheduleEstimate');
-    renderCRM();
-    status('Estimate appointment cancelled — ' + c.name);
+function apptNewId() {
+  const rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID().slice(0, 13) : Math.random().toString(36).slice(2, 10);
+  return 'APT-' + Date.now().toString(36) + '-' + rnd;
+}
+function apptNew() {
+  if (_ap.saving) return;
+  _ap.editId = ''; _ap.draftId = apptNewId(); _ap.confirmId = '';
+  apptFillForm(null);
+  apptRenderList();
+}
+function apptEdit(apptId) {
+  if (_ap.saving) return;
+  const a = appts.find(x => x.apptId === apptId && x.contactUID === _ap.uid);
+  if (!a) return;
+  _ap.editId = apptId; _ap.draftId = ''; _ap.confirmId = '';
+  apptFillForm(a);
+  apptRenderList();
+}
+
+function apptRenderList() {
+  const box = document.getElementById('estsched_list');
+  if (!box) return;
+  const list = apptsFor(_ap.uid);
+  const up = list.filter(apptIsUpcoming), past = list.filter(a => !apptIsUpcoming(a)).reverse();
+  const row = (a, isPast) => {
+    const id = propEsc(a.apptId);
+    const where = [a.label, a.addr1, a.city].filter(Boolean).join(', ');
+    const actions = _ap.confirmId === a.apptId
+      ? '<div style="font-size:11px;color:var(--text2);text-align:right">' + (isPast ? 'Remove this visit and its calendar entry?' : 'Cancel this appointment?') + '<br>' +
+        '<button class="btn btn-sm" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)" data-id="' + id + '" onclick="apptCancel(this.dataset.id)">Yes</button> ' +
+        '<button class="btn btn-sm" style="padding:2px 8px;font-size:11px" onclick="apptAskCancel(\'\')">No</button></div>'
+      : '<div style="display:flex;gap:4px"><button class="btn btn-sm" style="padding:2px 8px;font-size:11px" data-id="' + id + '" onclick="apptEdit(this.dataset.id)">' + (isPast ? 'Edit' : 'Reschedule') + '</button>' +
+        '<button class="btn btn-sm" style="padding:2px 8px;font-size:11px;color:var(--red)" data-id="' + id + '" onclick="apptAskCancel(this.dataset.id)">' + (isPast ? 'Remove' : 'Cancel') + '</button></div>';
+    return '<div style="display:flex;gap:8px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--border);' + (_ap.editId === a.apptId ? 'background:var(--blue-bg)' : '') + '">' +
+      '<div style="flex:1;min-width:0">' +
+        '<div style="font-size:12px;font-weight:700;color:var(--' + (isPast ? 'text3' : 'navy') + ')">' + escHtml(apptDateText(a.dateTime, true)) + '</div>' +
+        (where ? '<div style="font-size:11px;color:var(--text3)">' + escHtml(where) + '</div>' : '') +
+        (a.notes ? '<div style="font-size:11px;color:var(--text2);word-break:break-word">' + escHtml(a.notes) + '</div>' : '') +
+        (a.eventId ? '' : '<div style="font-size:10px;color:var(--red)">Not on Google Calendar. Open it and save to add it.</div>') +
+      '</div>' + actions + '</div>';
   };
+  const head = t => '<div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;padding:6px 8px 2px">' + t + '</div>';
+  let html = '';
+  if (_apptsError) html += '<div style="background:var(--red-bg);color:var(--red);font-size:11px;padding:7px 9px">' + escHtml(_apptsError) + '</div>';
+  if (up.length)   html += head('Upcoming') + up.map(a => row(a, false)).join('');
+  if (past.length) html += head('Past') + past.map(a => row(a, true)).join('');
+  if (!list.length) html += '<div style="font-size:12px;color:var(--text3);padding:8px">No appointments yet.</div>';
+  box.innerHTML = html;
+}
 
-  if (settings.scriptUrl && c.estApptEventId) {
-    cloudCall({ action: 'cancelEstimateAppointment', data: { eventId: c.estApptEventId } })
-      .catch(() => {})
-      .then(clearLocal);
-  } else {
-    clearLocal();
+function apptSetBusy(on) {
+  _ap.saving = on;
+  const b = document.getElementById('estsched_save_btn');
+  b.disabled = on;
+  if (on) b.textContent = 'Saving...';
+  else b.textContent = _ap.editId ? 'Save Changes' : 'Book & Add to Calendar';
+}
+
+async function confirmScheduleEstimate() {
+  if (_ap.saving) return;
+  const err = document.getElementById('estsched_err');
+  const date = document.getElementById('estsched_date').value;
+  const time = (document.getElementById('estsched_time').value || '10:00').substring(0, 5);
+  err.textContent = '';
+  if (!date) { err.textContent = 'Pick a date.'; return; }
+  if (!settings.scriptUrl) { err.textContent = 'Appointments need the cloud connection. Nothing was booked.'; return; }
+  const c = contacts.find(x => x.uid === _ap.uid);
+  if (!c) return;
+  const o = _ap.opts[Number(document.getElementById('estsched_addr').value) || 0] || _ap.opts[0];
+  const isEdit = !!_ap.editId, seq = _ap.seq;
+  const data = {
+    apptId: _ap.editId || _ap.draftId, contactUID: _ap.uid, dateTime: date + 'T' + time,
+    notes: document.getElementById('estsched_notes').value.trim(),
+    addr1: o.addr1, addr2: o.addr2, city: o.city, state: o.state, zip: o.zip, label: o.label,
+    allowOverlap: false
+  };
+  apptSetBusy(true);
+  try {
+    let res = await cloudCall({ action: 'saveAppointment', data });
+    if (res && res.overlap) {
+      if (!confirm('This time overlaps with:\n\n• ' + res.conflicts.join('\n• ') + '\n\nBook it anyway?')) {
+        if (seq === _ap.seq) apptSetBusy(false);
+        return;
+      }
+      res = await cloudCall({ action: 'saveAppointment', data: { ...data, allowOverlap: true } });
+    }
+    if (!res || !res.success || !res.appointment) throw new Error((res && res.error) || 'The cloud did not confirm it');
+    _apptsLoadSeq++;   // a load already on its way is older than this save
+    appts = appts.filter(a => a.apptId !== res.appointment.apptId).concat([res.appointment]);
+    if (seq === _ap.seq) { apptSetBusy(false); closeM('mScheduleEstimate'); }
+    apptsChanged();
+    showToast((isEdit ? '✓ Appointment updated: ' : '✓ Appointment booked: ') + c.name + ' · ' + apptDateText(data.dateTime, true), 4000);
+  } catch (e) {
+    console.warn('saveAppointment failed:', e);
+    if (seq !== _ap.seq || document.getElementById('mScheduleEstimate').classList.contains('hidden')) { if (seq === _ap.seq) apptSetBusy(false); alert('The appointment for ' + c.name + ' was NOT confirmed: ' + (e && e.message ? e.message : e)); return; }
+    apptSetBusy(false);
+    err.textContent = 'Not confirmed: ' + (e && e.message ? e.message : e) + '. You can press save again; it will not book a second copy.';
+    loadAppts();
+  }
+}
+
+function apptAskCancel(apptId) { if (_ap.saving) return; _ap.confirmId = apptId; apptRenderList(); }
+
+async function apptCancel(apptId) {
+  if (_ap.saving) return;
+  const err = document.getElementById('estsched_err');
+  const seq = _ap.seq, uid = _ap.uid;
+  err.textContent = '';
+  if (!settings.scriptUrl) { err.textContent = 'Appointments need the cloud connection.'; return; }
+  apptSetBusy(true);
+  try {
+    const res = await cloudCall({ action: 'cancelAppointment', data: { apptId, contactUID: uid } });
+    if (!res || !res.success || res.apptId !== apptId) throw new Error((res && res.error) || 'The cloud did not confirm it');
+    _apptsLoadSeq++;
+    appts = appts.filter(a => a.apptId !== apptId);
+    if (seq === _ap.seq) {
+      apptSetBusy(false);
+      _ap.confirmId = '';
+      if (_ap.editId === apptId) apptNew();
+    }
+    apptsChanged();
+    showToast('Appointment cancelled');
+  } catch (e) {
+    if (seq !== _ap.seq || document.getElementById('mScheduleEstimate').classList.contains('hidden')) { if (seq === _ap.seq) apptSetBusy(false); alert('The cancel was NOT confirmed: ' + (e && e.message ? e.message : e)); return; }
+    apptSetBusy(false);
+    _ap.confirmId = '';
+    err.textContent = 'Not cancelled: ' + (e && e.message ? e.message : e);
+    apptRenderList();
+    loadAppts();
   }
 }
 </script>
@@ -14294,6 +14431,13 @@ function renderCalendar() {
     jobMap[date].push(j);
   });
 
+  // v3.52.0 - estimate visits. They have no crew, so a crew filter hides them.
+  const apptMap = {};
+  if (!selectedCrew) appts.slice().sort((a, b) => a.dateTime < b.dateTime ? -1 : 1).forEach(a => {
+    const date = a.dateTime.slice(0, 10);
+    (apptMap[date] = apptMap[date] || []).push(a);
+  });
+
   // Crew color map
   const crewColors = {};
   crews.forEach((c, i) => {
@@ -14315,6 +14459,21 @@ function renderCalendar() {
     const isToday  = dateStr === today;
     const dayJobs  = jobMap[dateStr] || [];
     const hasConflict = dayJobs.length > 1;
+    const dayVisits = apptMap[dateStr] || [];
+    const visitChips = dayVisits.map(a => {
+      const c = contacts.find(x => x.uid === a.contactUID);
+      const name = (c && c.name) || a.custName || '—';
+      const time = apptTimeText(a.dateTime.slice(11, 16));
+      return `<div data-uid="${propEsc(a.contactUID)}" data-appt="${propEsc(a.apptId)}" onclick="openScheduleEstimateForContact(this.dataset.uid, this.dataset.appt)"
+        style="font-size:10px;font-weight:600;padding:2px 5px;border-radius:3px;
+               background:var(--blue-bg);color:var(--blue);border:1px dashed var(--blue);
+               white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;margin-bottom:2px"
+        title="${propEsc('Estimate visit ' + time + ' · ' + name + (a.addr1 ? ' · ' + a.addr1 : '') + (a.notes ? ' · ' + a.notes : ''))}">
+        📅 ${escHtml(time.replace(':00', ''))} ${escHtml(name.split(' ').slice(0,2).join(' '))}
+      </div>`;
+    }).join('');
+    const footer = [dayJobs.length ? dayJobs.length + ' job' + (dayJobs.length > 1 ? 's' : '') : '',
+                    dayVisits.length ? dayVisits.length + ' visit' + (dayVisits.length > 1 ? 's' : '') : ''].filter(Boolean).join(' · ');
 
     const jobChips = dayJobs.map(j => {
       const crew  = j.scheduledCrew || '';
@@ -14342,7 +14501,8 @@ function renderCalendar() {
         </div>
         ${hasConflict ? '<div style="font-size:9px;font-weight:700;color:var(--danger-solid);margin-bottom:3px">⚠ CONFLICT</div>' : ''}
         ${jobChips}
-        ${dayJobs.length === 0 ? '' : `<div style="font-size:9px;color:var(--text3);margin-top:2px">${dayJobs.length} job${dayJobs.length>1?'s':''}</div>`}
+        ${visitChips}
+        ${footer ? `<div style="font-size:9px;color:var(--text3);margin-top:2px">${footer}</div>` : ''}
       </div>`);
   }
 
@@ -14576,7 +14736,7 @@ function confirmScheduleJob() {
 }
 
 // ── CANCEL SCHEDULE — removes the real Google Calendar event and moves the
-// job's status back a step (v2.10.0). Mirrors cancelScheduledEstimate().
+// job's status back a step (v2.10.0). Mirrors apptCancel().
 function cancelScheduledJob() {
   const j = curIdx >= 0 ? jobs[curIdx] : null;
   if (!j) return;
