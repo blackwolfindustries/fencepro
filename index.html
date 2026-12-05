@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.52.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.53.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -21877,7 +21877,7 @@ function bomSortG(gi, key) {
 // Posts are counted from each line's catalog Sub Type. Labor never appears on the supplier order form or email.
 const BOM_POST_SUBS = ['END POST', 'CORNER POST', 'LINE POST', 'BLANK POST', 'WOOD POST', 'GATE POST'];
 function bomNormSub(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
-function bomLabBlank() { return { subId:'', subName:'', postRate:0, singleRate:85, doubleRate:150, singleQty:'', doubleQty:'', postOverride:'' }; }
+function bomLabBlank() { return { subId:'', subName:'', postRate:0, singleRate:85, doubleRate:150, singleQty:'', doubleQty:'', postOverride:'', coreQty:'', coreRate:65 }; }
 function bomLab() { if (!bomState.labor) bomState.labor = bomLabBlank(); return bomState.labor; }
 function bomLabPrefill(est) {
   const L = bomLab(), n = Number(est && est.numGates) || 0;
@@ -21897,19 +21897,27 @@ function bomPostCount() {
   });
   return { by: by, total: total };
 }
+function bomCoreRate(L) { return L.coreRate === undefined ? 65 : Number(L.coreRate) || 0; }
+function bomLabUseCount() {
+  bomLab().postOverride = '';
+  const e = vpEl('bomLabPosts'); if (e) e.value = '';
+  bomState.dirty = true; bomRecalc();
+}
 function bomLabFinal() {
   const L = bomLab(), pc = bomPostCount();
   const ov = (L.postOverride !== '' && L.postOverride != null && !isNaN(Number(L.postOverride)));
   const posts = ov ? Number(L.postOverride) : pc.total;
   const pa = posts * (Number(L.postRate) || 0), sa = (Number(L.singleQty) || 0) * (Number(L.singleRate) || 0), da = (Number(L.doubleQty) || 0) * (Number(L.doubleRate) || 0);
+  const ca = (Number(L.coreQty) || 0) * bomCoreRate(L);   // v3.53.0 core drill
   const r2 = x => Math.round(x * 100) / 100;
-  return { posts: posts, auto: pc.total, by: pc.by, over: ov, pa: r2(pa), sa: r2(sa), da: r2(da), lab: r2(pa + sa + da) };
+  return { posts: posts, auto: pc.total, by: pc.by, over: ov, pa: r2(pa), sa: r2(sa), da: r2(da), ca: r2(ca), lab: r2(pa + sa + da + ca) };
 }
 function bomLaborForSave() {
   if (bomState.status === 'Template') return null;
   const L = bomLab(), f = bomLabFinal();
   return { subId: L.subId, subName: L.subName, postRate: Number(L.postRate) || 0, singleRate: Number(L.singleRate) || 0, doubleRate: Number(L.doubleRate) || 0,
-           singleQty: Number(L.singleQty) || 0, doubleQty: Number(L.doubleQty) || 0, postOverride: f.over ? Number(L.postOverride) : '', posts: f.posts };
+           singleQty: Number(L.singleQty) || 0, doubleQty: Number(L.doubleQty) || 0, postOverride: f.over ? Number(L.postOverride) : '', posts: f.posts,
+           coreQty: Number(L.coreQty) || 0, coreRate: bomCoreRate(L) };
 }
 function bomLaborRender() {
   const el = vpEl('bomLabor'); if (!el) return;
@@ -21919,13 +21927,15 @@ function bomLaborRender() {
   if (L.subId && !subs.some(s => s.id === L.subId)) opts += '<option value="' + vpEsc(L.subId) + '" selected>' + vpEsc(L.subName || 'Removed subcontractor') + '</option>';
   const inp = (id, val, w, step, extra) => '<input class="vp-lq" id="' + id + '" type="number" min="0" step="' + step + '" style="width:' + w + 'px!important' + (extra || '') + '" value="' + vpEsc(val) + '" ';
   const rate = (field, id) => '<span style="color:var(--text3)">$</span>' + inp(id, L[field], 80, 'any', ';font-family:var(--mono)') + 'oninput="bomLabInput(\'' + field + '\',this.value)">';
-  const row = (label, hint, qty, rt, amtId) => '<tr><td style="white-space:normal"><b>' + label + '</b>' + (hint ? '<div class="vp-hint" id="' + hint + '"></div>' : '') + '</td><td style="text-align:right">' + qty + '</td><td style="text-align:right;white-space:nowrap">&times; ' + rt + '</td><td class="vp-total" id="' + amtId + '" style="text-align:right"></td></tr>';
+  const row = (label, hint, qty, rt, amtId) => '<tr><td style="white-space:normal"><b>' + label + '</b>' + (hint ? '<div class="vp-hint" id="' + hint + '"></div>' : '') +
+    (hint === 'bomLabPostHint' ? '<button type="button" class="btn btn-sm" id="bomLabUseCount" style="display:none;margin-top:4px;padding:2px 8px;font-size:11px" onclick="bomLabUseCount()">Use count</button>' : '') + '</td><td style="text-align:right">' + qty + '</td><td style="text-align:right;white-space:nowrap">&times; ' + rt + '</td><td class="vp-total" id="' + amtId + '" style="text-align:right"></td></tr>';
   el.innerHTML = '<div class="vp-box"><div class="vp-vhead"><span>Labor</span><span class="vp-total" id="bomLabSubT"></span></div>' +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0"><label style="font-size:12px;font-weight:700;color:var(--text3)">SUBCONTRACTOR</label>' +
     '<select id="bomLabSel" onchange="bomLabPickSub(this.value)" style="min-width:200px">' + opts + '</select>' +
     '<button class="btn btn-ghost" onclick="subsOpen()">Manage subcontractors</button></div>' +
     '<div style="overflow-x:auto"><table><thead><tr><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
     row('Posts', 'bomLabPostHint', inp('bomLabPosts', L.postOverride, 80, '1') + 'placeholder="" oninput="bomLabInput(\'postOverride\',this.value)" title="Leave blank to pay the counted posts. Type a number to override it.">', rate('postRate', 'bomLabPostRate'), 'bomLabPostAmt') +
+    row('Core drill (per post)', '', inp('bomLabCore', L.coreQty === undefined ? '' : L.coreQty, 80, '1') + 'oninput="bomLabInput(\'coreQty\',this.value)">', '<span style="color:var(--text3)">$</span>' + inp('bomLabCoreRate', bomCoreRate(L), 80, 'any', ';font-family:var(--mono)') + 'oninput="bomLabInput(\'coreRate\',this.value)">', 'bomLabCoreAmt') +
     row('Single gates', '', inp('bomLabSingle', L.singleQty, 80, '1') + 'oninput="bomLabInput(\'singleQty\',this.value)">', rate('singleRate', 'bomLabSingleRate'), 'bomLabSingleAmt') +
     row('Double gates', '', inp('bomLabDouble', L.doubleQty, 80, '1') + 'oninput="bomLabInput(\'doubleQty\',this.value)">', rate('doubleRate', 'bomLabDoubleRate'), 'bomLabDoubleAmt') +
     '</tbody></table></div>' +
@@ -21934,15 +21944,16 @@ function bomLaborRender() {
 function bomLabUpdate(mat) {
   const f = bomLabFinal(), set = (id, t) => { const e = vpEl(id); if (e) e.textContent = t; };
   const parts = Object.keys(f.by).map(k => f.by[k] + ' ' + k.replace(' POST', '').toLowerCase());
-  set('bomLabPostHint', 'Counted: ' + f.auto + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (f.over ? '. Paying ' + f.posts + ' (override)' : ''));
+  set('bomLabPostHint', 'Counted: ' + f.auto + (parts.length ? ' (' + parts.join(', ') + ')' : '') + (f.over ? '. Paying ' + f.posts + ' (override)' : '. Type in Qty to override'));
+  const ub = vpEl('bomLabUseCount'); if (ub) ub.style.display = f.over ? '' : 'none';
   const pi = vpEl('bomLabPosts'); if (pi) pi.placeholder = String(f.auto);
-  set('bomLabPostAmt', vpMoney(f.pa)); set('bomLabSingleAmt', vpMoney(f.sa)); set('bomLabDoubleAmt', vpMoney(f.da));
+  set('bomLabPostAmt', vpMoney(f.pa)); set('bomLabSingleAmt', vpMoney(f.sa)); set('bomLabDoubleAmt', vpMoney(f.da)); set('bomLabCoreAmt', vpMoney(f.ca));
   set('bomLabSubT', vpMoney(f.lab)); set('bomTotMat', vpMoney(mat)); set('bomTotLab', vpMoney(f.lab));
   set('bomGrand', vpMoney(Math.round((mat + (bomState.status === 'Template' ? 0 : f.lab)) * 100) / 100));
 }
 function bomLabInput(field, v) {
   const L = bomLab();
-  if (field === 'postOverride' || field === 'singleQty' || field === 'doubleQty') L[field] = (v === '' ? '' : Number(v));
+  if (field === 'postOverride' || field === 'singleQty' || field === 'doubleQty' || field === 'coreQty') L[field] = (v === '' ? '' : Number(v));
   else L[field] = Number(v) || 0;
   bomState.dirty = true; bomRecalc();
 }
@@ -22366,7 +22377,7 @@ function bomOpen(id) {
 function bomUseTemplate(id) {
   const b = bomList.find(x => x.bomId === id); if (!b) return;
   if (bomState.dirty && bomState.lines.length && !confirm('Discard the unsaved changes on the current bill?')) return;
-  bomState = { bomId:'', label:b.label, notes:b.notes, status:'Draft', jobId:'', estimateId:'', customerName:'', lines:JSON.parse(JSON.stringify(b.lines)), labor:Object.assign(bomLabBlank(), b.labor || {}, { singleQty:'', doubleQty:'', postOverride:'' }), dirty:true };
+  bomState = { bomId:'', label:b.label, notes:b.notes, status:'Draft', jobId:'', estimateId:'', customerName:'', lines:JSON.parse(JSON.stringify(b.lines)), labor:Object.assign(bomLabBlank(), b.labor || {}, { singleQty:'', doubleQty:'', postOverride:'', coreQty:'' }), dirty:true };
   bomSortState = {};
   bomRender();
   showToast('New bill started from template ' + b.label + '. Set the quantities, rename it and save.', 5000);
