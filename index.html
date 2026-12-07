@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.53.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.54.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2031,6 +2031,10 @@ function applyTheme(raw) {
     <button id="wf_schedule" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-schedule);color:var(--stage-text);border-color:var(--stage-schedule)" onclick="openScheduleJob()">📅 Schedule Job</button>
     <button id="wf_progress" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-progress);color:var(--stage-text);border-color:var(--stage-progress)" onclick="markInProgress()">🔨 In Progress</button>
     <button id="wf_complete" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-complete);color:var(--stage-text);border-color:var(--stage-complete)" onclick="markJobComplete()">✅ Complete Job</button>
+    <div id="wf_times" style="display:none;font-size:11px;line-height:1.6;color:var(--text2);border:1px solid var(--border);border-radius:var(--r);padding:6px 8px">
+      <div id="wf_times_text"></div>
+      <button class="btn btn-sm" style="margin-top:4px;padding:2px 8px;font-size:11px" onclick="openJobTimes()">⏱ Edit times</button>
+    </div>
     <button id="wf_invoice"  class="btn btn-sm" style="justify-content:center;width:100%" onclick="openInvoice()">🧾 Generate Invoice</button>
     <button id="wf_payment"  class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-payment);color:var(--stage-text);border-color:var(--stage-payment)" onclick="openRecordFinalPayment()">💵 Record Final Payment</button>
   </div>
@@ -4356,6 +4360,28 @@ function applyTheme(raw) {
   </div>
 </div>
 
+<!-- ══ JOB TIMES MODAL (v3.54.0) ═══════════════════════════════════ -->
+<div class="moverlay hidden" id="mJobTimes">
+  <div class="mbox" style="max-width:400px">
+    <div class="mtitle">⏱ Job Times</div>
+    <div class="f" style="margin-bottom:10px">
+      <label>STARTED</label>
+      <input type="datetime-local" id="jt_start" oninput="jtPreview()">
+    </div>
+    <div class="f" style="margin-bottom:10px">
+      <label>FINISHED</label>
+      <input type="datetime-local" id="jt_end" oninput="jtPreview()">
+    </div>
+    <div id="jt_elapsed" style="font-size:12px;font-weight:700;color:var(--text2);min-height:16px;margin-bottom:6px"></div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Clear a box to remove that time. These times belong to this estimate letter only.</div>
+    <div id="jt_err" style="display:none;color:var(--red);font-size:12px;font-weight:700;margin-bottom:8px"></div>
+    <div class="mactions">
+      <button class="btn" onclick="closeM('mJobTimes')">Cancel</button>
+      <button class="btn btn-a" id="jt_save" onclick="saveJobTimes()">Save times</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ FINAL PAYMENT MODAL ═══════════════════════════════════ -->
 <div class="moverlay hidden" id="mFinalPayment">
   <div class="mbox" style="max-width:420px">
@@ -6242,6 +6268,8 @@ function normalizeJob(j) {
     scheduledTime:      s(j.scheduledTime,      j['Scheduled Time'],      ''),
     scheduleNotes:      s(j.scheduleNotes,      j['Schedule Notes'],      ''),
     calendarEventId:    s(j.calendarEventId,    j['Calendar Event ID'],   ''),
+    startedAt:          s(j['Started At'],      j.startedAt,              ''),   // v3.54.0 job start and finish times
+    completedAt:        s(j['Completed At'],    j.completedAt,            ''),
     finalPaymentAmount: n(j.finalPaymentAmount, j['Final Payment Amount'],0),
     finalPaymentMethod: s(j.finalPaymentMethod, j['Final Payment Method'],''),
     finalPaymentDate:   s(j.finalPaymentDate,   j['Final Payment Date'],  ''),
@@ -10530,6 +10558,7 @@ function updateWorkflowButtons(status) {
 
   // Record Final Payment — done if Paid in Full
   mark('wf_payment',  stageIdx >= STAGES.indexOf('Paid in Full'));
+  renderJobTimes();   // v3.54.0
   showVoidState(job);
 }
 
@@ -10559,10 +10588,95 @@ function noteCloudAnswer(payload, res) {
   if (payload.action === 'updateStatus') {
     if (res.error) { if (!d.newPayment) alert('That change was NOT saved to the cloud.\n\n' + res.error); return; }
     noteCloudStatus(d.estimateId, res.status, d.status);
+    noteJobTimes(d.estimateId, res.startedAt, res.completedAt);
   } else if (res.error) return;
-  else if (payload.action === 'saveJob') noteCloudStatus(res.estimateId, res.status, d.propStatus);
+  else if (payload.action === 'saveJob') { noteCloudStatus(res.estimateId, res.status, d.propStatus); noteJobTimes(res.estimateId, res.startedAt, res.completedAt); }
   else if (payload.action === 'reverseDeposit') noteCloudStatus(d.estimateId, res.status);
-  else if (payload.action === 'getJob' && res.job) noteCloudStatus(res.job['Estimate ID'], res.job['Status']);
+  else if (payload.action === 'setJobTimes') noteJobTimes(d.estimateId, res.startedAt, res.completedAt);
+  else if (payload.action === 'getJob' && res.job) { noteCloudStatus(res.job['Estimate ID'], res.job['Status']); noteJobTimes(res.job['Estimate ID'], res.job['Started At'], res.job['Completed At']); }
+}
+
+// ── v3.54.0 - job start and finish times ──────────────────────────────
+// The times live on each estimate letter in the cloud. They are stamped there when the status moves
+// to In Progress or Ready for Invoice, or by the Start job / Job complete links on the calendar event.
+// A time that is already there is never replaced. Edit times fixes one by hand.
+function noteJobTimes(estId, startedAt, completedAt) {
+  if (!estId || (startedAt === undefined && completedAt === undefined)) return;
+  const i = jobs.findIndex(x => x.id === estId);
+  if (i < 0) return;
+  if (startedAt !== undefined) jobs[i].startedAt = startedAt || '';
+  if (completedAt !== undefined) jobs[i].completedAt = completedAt || '';
+  persistJobs();
+  if (i === curIdx) renderJobTimes();
+}
+function jtFmt(iso) {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d.getTime()) ? d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+}
+function jtElapsed(a, b) {
+  const ms = new Date(b) - new Date(a);
+  if (!(ms >= 0)) return '';
+  const m = Math.round(ms / 60000), hrs = Math.round(ms / 360000) / 10;
+  return hrs.toFixed(1) + ' hrs (' + (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min') + ')';
+}
+function jtLocalInput(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function renderJobTimes() {
+  const box = document.getElementById('wf_times'), txt = document.getElementById('wf_times_text');
+  if (!box || !txt) return;
+  const j = curIdx >= 0 ? jobs[curIdx] : null;
+  const idx = j ? STAGES.indexOf(j.propStatus || '') : -1;
+  const live = idx >= STAGES.indexOf('Scheduled') && idx <= STAGES.indexOf('Paid in Full');
+  if (!j || !(j.startedAt || j.completedAt || live)) { box.style.display = 'none'; return; }
+  const s = jtFmt(j.startedAt), c = jtFmt(j.completedAt);
+  let h = '';
+  if (s) h += 'Started ' + s + '<br>';
+  if (c) h += 'Finished ' + c + '<br>';
+  if (s && c) { const e = jtElapsed(j.startedAt, j.completedAt); h += e ? '<b>' + e + ' elapsed</b>' : '<b>Finish is before start. Use Edit times.</b>'; }
+  else if (s) { const e = jtElapsed(j.startedAt, new Date().toISOString()); h += e ? 'Running: ' + e + ' so far' : ''; }
+  else if (c) h += 'No start time recorded';
+  else h += 'No start or finish time yet';
+  txt.innerHTML = h;
+  box.style.display = '';
+}
+async function openJobTimes() {
+  const j = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!j) return;
+  document.getElementById('jt_err').style.display = 'none';
+  if (settings.scriptUrl) {   // take the cloud's latest first, in case a calendar link stamped a time
+    try { await cloudCall({ action: 'getJob', data: { jobId: j.jobId || j.id.split('-')[0], estimateId: j.id } }); } catch (e) {}
+  }
+  const k = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!k) return;
+  document.getElementById('jt_start').value = jtLocalInput(k.startedAt);
+  document.getElementById('jt_end').value = jtLocalInput(k.completedAt);
+  jtPreview();
+  openM('mJobTimes');
+}
+function jtPreview() {
+  const a = document.getElementById('jt_start').value, b = document.getElementById('jt_end').value;
+  const el = document.getElementById('jt_elapsed');
+  el.textContent = a && b ? ('Elapsed: ' + (jtElapsed(new Date(a).toISOString(), new Date(b).toISOString()) || 'finish is before start')) : '';
+}
+async function saveJobTimes() {
+  const j = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!j) return;
+  const err = document.getElementById('jt_err'), a = document.getElementById('jt_start').value, b = document.getElementById('jt_end').value;
+  const show = m => { err.textContent = m; err.style.display = ''; };
+  if (a && b && new Date(b) < new Date(a)) { show('The finish time is before the start time.'); return; }
+  if (!settings.scriptUrl) { show('Not connected to the cloud.'); return; }
+  const btn = document.getElementById('jt_save'); btn.disabled = true;
+  try {
+    const res = await cloudCall({ action: 'setJobTimes', data: { estimateId: j.id, startedAt: a ? new Date(a).toISOString() : '', completedAt: b ? new Date(b).toISOString() : '' } });
+    if (!res || res.error) { show((res && res.error) || 'Not saved.'); return; }
+    closeM('mJobTimes');
+    showToast('Job times saved');
+  } catch (e) { show('Not saved: ' + e.message); }
+  finally { btn.disabled = false; }
 }
 
 // v3.44.0 - take a fresh cloud copy of one letter. Blanks and zeros are real values.
@@ -10571,7 +10685,7 @@ function applyFreshJob(job, norm) {
    'scheduledDate','scheduledCrew','scheduledTime','scheduleNotes','calendarEventId',
    'finalPaymentAmount','finalPaymentMethod','finalPaymentDate','finalPaymentRef',
    'totalPaid','balanceDue_calc','depositLocked','depositReversedAt',
-   'unassignedCount','unassignedPaid','voidedAt','voidReason','voidPreviousStatus'].forEach(f => { job[f] = norm[f]; });
+   'unassignedCount','unassignedPaid','voidedAt','voidReason','voidPreviousStatus','startedAt','completedAt'].forEach(f => { job[f] = norm[f]; });
   job.payments = Array.isArray(norm.payments) ? norm.payments : [];
   if (norm.contractPrice > 0) { job.contractPrice = norm.contractPrice; job.contractPriceType = norm.contractPriceType; }
   else if (norm.contractPriceType) job.contractPriceType = norm.contractPriceType;
@@ -15959,6 +16073,8 @@ function duplicateEstimate() {
   dupe.scheduleNotes      = '';
   dupe.scheduledCrew      = '';
   dupe.scheduledTime      = '';
+  dupe.startedAt          = '';   // v3.54.0 a copy starts with no job times
+  dupe.completedAt        = '';
   dupe.calendarEventId    = '';
   dupe.lostReason         = '';
   dupe.cloudStatus        = '';
