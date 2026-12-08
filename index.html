@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.55.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.55.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -22743,21 +22743,24 @@ async function woExtend() {
   } catch (e) { showToast(e.message, 6000); }
 }
 </script>
-<!-- ══ FENCE DRAWING (v3.55.0) ═════════════════════════════════════
+<!-- ══ FENCE DRAWING (v3.55.1) ═════════════════════════════════════
      One drawing per estimate letter. Visual reference only. It reads Total LF to
      compare, and never writes to the estimate. -->
 <style>
 #mDrawing{padding:10px}
-#mDrawing .dw-box{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);width:min(1400px,100%);max-height:100%;overflow:auto;padding:12px}
-#mDrawing .dw-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+#mDrawing .dw-box{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);width:min(1400px,100%);height:100%;display:flex;flex-direction:column;overflow:hidden;padding:12px}
+#mDrawing .dw-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
 #mDrawing .dw-title{font-weight:800;font-size:15px;margin-right:12px}
 #mDrawing .dw-gap{width:12px}
 #mDrawing .dw-bar label{display:inline-flex;align-items:center;gap:5px;margin:0;white-space:nowrap}
 #mDrawing .dw-bar select{width:auto;padding:4px 24px 4px 8px}
-#mDrawing .dw-main{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
-#mDrawing .dw-board{flex:1 1 520px;min-width:0;background:#fff;border:1.5px solid var(--border);border-radius:var(--r);overflow:hidden}
-#mDrawing svg{display:block;width:100%;height:auto;max-height:calc(100vh - 130px);touch-action:none;cursor:crosshair;user-select:none}
-#mDrawing .dw-side{flex:0 0 260px;display:flex;flex-direction:column;gap:8px}
+/* v3.55.1 - the window never changes size while drawing, so the grid stays put */
+#mDrawing .dw-main{flex:1 1 0;min-height:0;display:flex;gap:10px}
+#mDrawing .dw-board{flex:1 1 0;min-width:0;min-height:0;background:#fff;border:1.5px solid var(--border);border-radius:var(--r);overflow:hidden}
+#mDrawing svg{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;user-select:none}
+#mDrawing .dw-side{flex:0 0 260px;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+#mDrawing .dw-side>.dw-card{flex:0 0 auto}
+#mDrawing #dwState{min-width:70px;text-align:right;white-space:nowrap}
 #mDrawing .dw-card{background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px}
 #mDrawing .dw-h{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px;color:var(--text3)}
 #mDrawing .dw-cap{font-size:11px;font-weight:700;color:var(--text3);margin-bottom:3px}
