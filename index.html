@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.56.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.57.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2556,7 +2556,6 @@ function applyTheme(raw) {
             <input id="bomLabel" type="text" placeholder="Bill label, e.g. Smith vinyl fence" style="flex:1;min-width:200px" oninput="bomState.label=this.value;bomState.dirty=true">
             <button class="btn btn-sm" id="bomBackBtn" style="display:none" onclick="bomBackToEstimate()" title="Return to the estimate you came from">&larr; Back to estimate</button>
             <span id="bomIdTag" class="vp-pill" style="margin-left:0"></span>
-            <label class="vp-chk" title="Templates are listed separately. Clicking one starts a new bill from it and never changes the template."><input type="checkbox" id="bomIsTpl" onchange="bomTplChange(this.checked)"> Template</label>
           </div>
           <div class="vp-addbox" style="margin-bottom:12px" id="bomLinkBox">
             <div id="bomLinkChip" style="display:none"></div>
@@ -2576,7 +2575,8 @@ function applyTheme(raw) {
             <textarea id="bomNotes" rows="2" oninput="bomState.notes=this.value;bomState.dirty=true" placeholder="Delivery instructions, will-call, etc."></textarea>
           </div>
           <div class="fr" style="margin-top:12px">
-            <button class="btn btn-a" onclick="bomSave()">Save Bill</button>
+            <button class="btn btn-a" id="bomSaveBtn" onclick="bomSave()">Save Bill</button>
+            <button class="btn" id="bomTplBtn" onclick="bomTplOpen()" title="Keep these parts and quantities as a template for other customers">Save as Template</button>
             <button class="btn" id="bomFormBtn" onclick="bomOpenForm()" title="Preview and print the material order form for the vendor">Order Form</button>
             <button class="btn" id="bomCopyBtn" style="display:none" onclick="bomSave(true)">Save as New Copy</button>
             <button class="btn" onclick="bomNew()">New Bill</button>
@@ -4242,6 +4242,25 @@ function applyTheme(raw) {
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn" onclick="closeM('mDeleteEstimate')">Cancel</button>
       <button class="btn" id="mDel_go" style="background:var(--red);color:var(--danger-text);border-color:var(--red);font-weight:700" onclick="executeDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SAVE BILL AS TEMPLATE (v3.57.0) ════════════════════ -->
+<div class="moverlay hidden" id="mSaveTpl">
+  <div class="mbox" style="max-width:440px">
+    <div class="mtitle">Save as Template</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.5;margin-bottom:12px">Keeps these parts and quantities for use on other customers. The bill on screen stays as it is.</div>
+    <label style="font-size:12px;font-weight:700">Template name</label>
+    <input id="mTpl_name" type="text" maxlength="80" autocomplete="off" placeholder="e.g. 6' white PVC privacy with 4' gate" style="width:100%;margin-bottom:10px" oninput="bomTplNameInput()" onkeydown="if(event.key==='Enter')bomTplGo()">
+    <div id="mTpl_notesWrap" style="display:none;font-size:12px;margin-bottom:10px">
+      <label class="vp-chk"><input type="checkbox" id="mTpl_notes"> Keep the vendor notes in the template</label>
+      <div id="mTpl_notesText" style="color:var(--text3);white-space:pre-wrap;max-height:80px;overflow:auto;margin-top:4px"></div>
+    </div>
+    <div id="mTpl_msg" style="font-size:12px;font-weight:700;color:var(--red);line-height:1.5;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" onclick="closeM('mSaveTpl')">Cancel</button>
+      <button class="btn btn-a" id="mTpl_go" onclick="bomTplGo()">Save Template</button>
     </div>
   </div>
 </div>
@@ -21883,7 +21902,7 @@ function bomRender() {
   const wrap = vpEl('bomLines'); if (!wrap) return;
   vpEl('bomLabel').value = bomState.label; vpEl('bomNotes').value = bomState.notes;
   const isTpl = bomState.status === 'Template';
-  vpEl('bomIsTpl').checked = isTpl;
+  vpEl('bomSaveBtn').textContent = isTpl ? 'Save Template' : 'Save Bill';   // v3.57.0
   vpEl('bomIdTag').textContent = bomState.bomId ? bomState.bomId + (isTpl ? ' - template' : '') : 'New bill';
   vpEl('bomCopyBtn').style.display = bomState.bomId ? '' : 'none';
   { const bb = vpEl('bomBackBtn'); if (bb) bb.style.display = 'none'; }   // v3.39.7
@@ -22182,6 +22201,7 @@ function bomLinkPickJob(id) {
   const s = vpEl('bomJobSearch'); if (s) s.value = '';
   const r = vpEl('bomJobResults'); if (r) r.style.display = 'none';
   bomLinkRender();
+  bomRenderList();
 }
 // v3.39.7 - open this estimate's bill of materials from the estimator screen.
 // No bill yet: a new, unsaved bill linked to the estimate and labeled with the customer's
@@ -22224,11 +22244,11 @@ function bomBackToEstimate() {
   show('est');
   if (i >= 0 && curIdx !== i) loadJobLocal(i);
 }
-function bomUnlink() { bomState.estimateId = ''; bomState.jobId = ''; bomState.customerName = ''; bomState.dirty = true; bomLinkRender(); }
+function bomUnlink() { bomState.estimateId = ''; bomState.jobId = ''; bomState.customerName = ''; bomState.dirty = true; bomLinkRender(); bomRenderList(); }
 function bomLinkRender() {
   const chip = vpEl('bomLinkChip'), pick = vpEl('bomLinkPick'), note = vpEl('bomLinkNote'); if (!chip) return;
   const isTpl = bomState.status === 'Template';
-  if (isTpl) { chip.style.display = 'none'; pick.style.display = 'none'; note.textContent = 'Templates are not linked to a job. Untick Template to link this bill.'; return; }
+  if (isTpl) { chip.style.display = 'none'; pick.style.display = 'none'; note.textContent = 'Templates are not linked to a job. To use this one, click it in the Templates list.'; return; }
   note.textContent = '';
   if (bomState.estimateId) {
     const j = bomJobOf(bomState.estimateId), name = (j && j.custName) || bomState.customerName || '';
@@ -22445,7 +22465,74 @@ function bomNew(silent) {
   bomSortState = {};
   bomRender();
 }
-function bomTplChange(checked) { bomState.status = checked ? 'Template' : 'Draft'; if (checked) { bomState.estimateId = ''; bomState.jobId = ''; bomState.customerName = ''; } bomState.dirty = true; bomRender(); }
+// v3.57.0 - Save as Template. Saves a COPY of the parts on screen as a template. The open bill, and its
+// link to a customer, are never touched. Templates hold parts and quantities only (no labor).
+let bomTplBusy = false, bomTplReplace = '';
+function bomTplKey(s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+function bomTplOpen() {
+  if (!bomState.lines.length) { showToast('Add at least one part first.'); return; }
+  const noQty = bomState.lines.find(l => !(Number(l.qty) > 0));
+  if (noQty) { showToast('Enter a quantity for ' + noQty.partNumber + ' (or remove it).', 4000); return; }
+  if (!settings.scriptUrl) { showToast('Not connected to the cloud (see the Setup tab).', 4500); return; }
+  const isTpl = bomState.status === 'Template';
+  const label = String(bomState.label || '').trim();
+  // a label that is only the customer's name is not offered as the template name
+  const isCust = !isTpl && bomTplKey(label) === bomTplKey(bomCustOf(bomState));
+  vpEl('mTpl_name').value = isCust ? '' : label;
+  const notes = String(bomState.notes || '').trim();
+  vpEl('mTpl_notesWrap').style.display = notes ? '' : 'none';
+  vpEl('mTpl_notes').checked = !!notes && isTpl;
+  vpEl('mTpl_notesText').textContent = notes;
+  bomTplNameInput();
+  openM('mSaveTpl');
+  setTimeout(() => vpEl('mTpl_name').focus(), 50);
+}
+function bomTplNameInput() {
+  bomTplReplace = '';
+  vpEl('mTpl_msg').textContent = '';
+  vpEl('mTpl_go').textContent = 'Save Template';
+}
+async function bomTplGo() {
+  if (bomTplBusy) return;
+  const name = vpEl('mTpl_name').value.trim().replace(/\s+/g, ' ');
+  const msg = vpEl('mTpl_msg'), go = vpEl('mTpl_go');
+  if (!name) { msg.textContent = 'Type a name for the template.'; vpEl('mTpl_name').focus(); return; }
+  const from = bomState;
+  const lines = JSON.parse(JSON.stringify(from.lines));
+  const notes = vpEl('mTpl_notes').checked ? from.notes : '';
+  bomTplBusy = true; go.disabled = true; go.textContent = 'Saving...';
+  try {
+    // read the list again first, so a name saved on another device is not duplicated
+    const cur = await vpCloud('getBOMs');
+    if (!Array.isArray(cur.boms)) throw new Error('Could not read your templates.');
+    bomList = cur.boms.sort((a, c) => String(c.updatedAt).localeCompare(String(a.updatedAt))); bomListLoaded = true;
+    const same = bomList.find(b => b.status === 'Template' && bomTplKey(b.label) === bomTplKey(name));
+    if (same && bomTplReplace !== same.bomId) {
+      bomTplReplace = same.bomId;
+      msg.textContent = 'A template named "' + same.label + '" already exists. Click Replace it to overwrite its parts, or type a different name.';
+      go.textContent = 'Replace it';
+      bomRenderList();
+      return;
+    }
+    const res = await vpCloud('saveBOM', { bomId: same ? same.bomId : '', label: name, jobId: '', estimateId: '', customerName: '', status: 'Template', notes: notes, lines: lines, labor: null });
+    const t = res.bom;
+    const i = bomList.findIndex(x => x.bomId === t.bomId);
+    if (i >= 0) bomList[i] = t; else bomList.unshift(t);
+    bomList.sort((a, c) => String(c.updatedAt).localeCompare(String(a.updatedAt)));
+    closeM('mSaveTpl');
+    // a template that was being edited: show what was just saved
+    if (from === bomState && from.status === 'Template') { bomState.dirty = false; bomOpen(t.bomId); }
+    else bomRenderList();
+    const unsaved = from.status !== 'Template' && (!from.bomId || from.dirty);
+    showToast((same ? 'Replaced template ' : 'Saved template ') + t.label + '.' + (unsaved ? ' The bill on screen is not saved yet. Click Save Bill to keep it.' : ''), 6000);
+  } catch (e) {
+    msg.textContent = 'Not saved: ' + e.message;
+    go.textContent = 'Save Template';
+  } finally {
+    bomTplBusy = false; go.disabled = false;
+    if (go.textContent === 'Saving...') go.textContent = 'Save Template';
+  }
+}
 
 async function bomSave(asCopy) {
   if (!bomState.lines.length) { showToast('Add at least one part first.'); return; }
@@ -22476,19 +22563,20 @@ async function bomLoadList(quiet) {
 function bomRenderList() {
   bomEstUiRender();
   const el = vpEl('bomList'); if (!el) return;
+  const forCust = (bomState.status !== 'Template' && bomState.estimateId) ? bomCustOf(bomState) : '';   // v3.57.0
   const item = (b, tpl) =>
     '<div class="vp-bi' + (b.bomId === bomState.bomId ? ' cur' : '') + '" onclick="' + (tpl ? 'bomUseTemplate' : 'bomOpen') + '(\'' + vpEsc(b.bomId) + '\')">' +
     '<div style="display:flex;justify-content:space-between;gap:6px"><b>' + vpEsc(b.label) + '</b><span style="white-space:nowrap">' +
     (tpl ? '<button class="btn btn-ghost" style="padding:0 6px" title="Edit this template itself" onclick="event.stopPropagation();bomOpen(\'' + vpEsc(b.bomId) + '\')">Edit</button>' : '') +
     '<button class="btn btn-ghost" style="padding:0 6px" title="Delete" onclick="event.stopPropagation();bomDelete(\'' + vpEsc(b.bomId) + '\')">&#10005;</button></span></div>' +
     '<div class="vp-hint">' + vpEsc(b.bomId) + (b.estimateId ? ' &middot; <b>' + vpEsc(bomEstTag(b.estimateId, b.jobId)) + '</b> ' + vpEsc(bomCustOf(b)) : '') + ' &middot; ' + vpMoney(b.total) + ' &middot; ' + b.lines.length + ' line' + (b.lines.length === 1 ? '' : 's') +
-    (tpl ? ' &middot; click to start a new bill from it' : (b.updatedAt ? ' &middot; ' + vpEsc(String(b.updatedAt).slice(0, 10)) : '')) + '</div></div>';
+    (tpl ? ' &middot; ' + (forCust ? 'click to use it for ' + vpEsc(forCust) : 'click to start a new bill from it') : (b.updatedAt ? ' &middot; ' + vpEsc(String(b.updatedAt).slice(0, 10)) : '')) + '</div></div>';
   const q = (bomJobFilter || '').toLowerCase().trim();
   const tpls = bomList.filter(b => b.status === 'Template'), bills = bomList.filter(b => b.status !== 'Template' && (!q || (b.estimateId + ' ' + b.jobId + ' ' + bomCustOf(b) + ' ' + b.label).toLowerCase().indexOf(q) >= 0));
   el.innerHTML = bomList.length
     ? (tpls.length ? '<div class="vp-bh">Templates</div>' + tpls.map(b => item(b, true)).join('') : '') +
       '<input type="text" id="bomJobFilter" placeholder="Filter bills by job, customer or label" value="' + vpEsc(bomJobFilter) + '" oninput="bomJobFilter=this.value;bomFilterKeep()" style="margin:6px 0">' + (bills.length ? '<div class="vp-bh">Saved bills</div>' + bills.map(b => item(b, false)).join('') : (bomList.some(b => b.status !== 'Template') ? '<div class="vp-hint" style="padding:6px 4px">No bills match that filter.</div>' : ''))
-    : '<div class="vp-hint" style="padding:8px 4px">No saved bills yet. Tick Template on a bill to keep it as a reusable starting point.</div>';
+    : '<div class="vp-hint" style="padding:8px 4px">No saved bills yet. Use Save as Template to keep a bill as a reusable starting point.</div>';
 }
 function bomOpen(id) {
   const b = bomList.find(x => x.bomId === id); if (!b) return;
@@ -22499,13 +22587,25 @@ function bomOpen(id) {
 }
 // A template is a starting point: this opens an unsaved copy, so saving creates a new bill
 // and the template itself is never overwritten.
+// v3.57.0 - if a customer's bill is open, the new bill stays with that customer.
 function bomUseTemplate(id) {
   const b = bomList.find(x => x.bomId === id); if (!b) return;
   if (bomState.dirty && bomState.lines.length && !confirm('Discard the unsaved changes on the current bill?')) return;
-  bomState = { bomId:'', label:b.label, notes:b.notes, status:'Draft', jobId:'', estimateId:'', customerName:'', lines:JSON.parse(JSON.stringify(b.lines)), labor:Object.assign(bomLabBlank(), b.labor || {}, { singleQty:'', doubleQty:'', postOverride:'', coreQty:'' }), dirty:true };
+  const prev = bomState;
+  const estId = prev.status !== 'Template' ? String(prev.estimateId || '') : '';
+  const j = estId ? bomJobOf(estId) : null;
+  const cust = estId ? ((j && j.custName) || prev.customerName || '') : '';
+  let labor = Object.assign(bomLabBlank(), b.labor || {}, { singleQty:'', doubleQty:'', postOverride:'', coreQty:'' });
+  if (estId && !prev.bomId && prev.labor) labor = Object.assign(bomLabBlank(), prev.labor);   // labor already typed for this customer
+  bomState = { bomId:'', label: cust || b.label, notes:b.notes, status:'Draft', jobId: estId ? prev.jobId : '', estimateId: estId, customerName: cust,
+               lines:JSON.parse(JSON.stringify(b.lines)), labor: labor, dirty:true };
+  if (j) bomLabPrefill(j);   // gate count from the estimate
   bomSortState = {};
   bomRender();
-  showToast('New bill started from template ' + b.label + '. Set the quantities, rename it and save.', 5000);
+  if (!estId) { showToast('New bill started from template ' + b.label + '. Set the quantities, rename it and save.', 5000); return; }
+  const saved = bomList.filter(x => x.status !== 'Template' && x.estimateId === estId);
+  showToast('Template ' + b.label + ' used for ' + bomEstTag(estId, bomState.jobId) + ' ' + cust + '. Check the quantities, then Save Bill.' +
+    (saved.length ? ' ' + saved.map(x => x.bomId).join(', ') + ' is still saved, so this will be another bill for this customer.' : ''), 8000);
 }
 async function bomDelete(id) {
   const b = bomList.find(x => x.bomId === id); if (!b) return;
