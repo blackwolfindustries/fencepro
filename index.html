@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.57.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.58.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2027,6 +2027,7 @@ function applyTheme(raw) {
     <button id="wf_send"     class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-send);color:var(--stage-text);border-color:var(--stage-send)" onclick="generateProposalLink()">📧 Send Proposal Link</button>
     <button id="wf_accept"   class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept)" onclick="openAcceptProposal()">✅ Accept Proposal</button>
     <button id="wf_edit_accept" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-accept-soft);color:var(--stage-accept);border-color:var(--stage-accept-line)" onclick="openEditAcceptance()">✏️ Edit Acceptance</button>
+    <button id="wf_clear_accept" class="btn btn-sm" style="justify-content:center;width:100%;display:none;background:transparent;color:var(--text2);border-color:var(--border2)" onclick="clearAcceptanceUi()" title="Take the acceptance off this estimate and put it back to Sent">↩ Clear Acceptance</button>
     <button id="wf_deposit"  class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-deposit);color:var(--stage-text);border-color:var(--stage-deposit)" onclick="openRecordDeposit()">💰 Record Deposit</button>
     <button id="wf_receipt" class="btn btn-sm" style="justify-content:center;width:100%;display:none;background:var(--stage-receipt-bg);color:var(--stage-accept);border-color:var(--btn-success-border)" onclick="openDepositReceiptForJob()">📄 View / Resend Receipt</button>
     <button id="wf_schedule" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-schedule);color:var(--stage-text);border-color:var(--stage-schedule)" onclick="openScheduleJob()">📅 Schedule Job</button>
@@ -7439,7 +7440,7 @@ function showVoidState(job) {
     const el = document.getElementById(i); if (el) el.style.display = isVoid ? 'none' : '';
   });
   document.querySelectorAll('#s-est button[onclick^="convertJob"]').forEach(el => { el.style.display = isVoid ? 'none' : ''; });
-  if (isVoid) ['wf_edit_accept','wf_receipt'].forEach(i => { const el = document.getElementById(i); if (el) el.style.display = 'none'; });
+  if (isVoid) ['wf_edit_accept','wf_clear_accept','wf_receipt'].forEach(i => { const el = document.getElementById(i); if (el) el.style.display = 'none'; });
   const sel = document.getElementById('propStatus');
   if (sel) sel.disabled = isVoid;
   if (!isVoid) return;
@@ -10555,6 +10556,12 @@ function updateWorkflowButtons(status) {
     const earlyStage = ['Draft','Committed','Sent'].includes(status);
     editAcceptBtn.style.display = earlyStage ? 'none' : '';
   }
+  // v3.58.0 - Clear Acceptance shows once the letter is accepted, or has an accepted price on it
+  const clearBtn = document.getElementById('wf_clear_accept');
+  if (clearBtn) {
+    const early = ['Draft','Committed','Sent'].includes(status);
+    clearBtn.style.display = (status === 'Lost' || status === 'Void' || status === 'On Hold' || (early && !(Number(job?.contractPrice) > 0))) ? 'none' : '';
+  }
 
   showLoosePay('wf_paywarn', job);
 
@@ -10726,7 +10733,7 @@ async function cloudCall(payload) {
   if (payload && payload.action === 'updateStatus') payload = { ...payload, data: { ...payload.data, payV: 2 } };
   // v3.44.0 - this app keeps every workflow detail on the estimate letter. The cloud refuses
   // status changes from copies that do not say so.
-  if (payload && (payload.action === 'updateStatus' || payload.action === 'saveJob')) payload = { ...payload, data: { ...payload.data, lv: 1 } };
+  if (payload && (payload.action === 'updateStatus' || payload.action === 'saveJob' || payload.action === 'clearAcceptance')) payload = { ...payload, data: { ...payload.data, lv: 1 } };   // v3.58.0 clearAcceptance
 
   // v3.51.0 - every request carries this device's sign-in pass. A refused request was not
   // carried out, so after signing in again it is safe to send it once more.
@@ -14198,6 +14205,43 @@ function confirmAcceptProposal() {
     depositType === 'custom' ? 'Custom deposit $' + Math.round(depositRequired).toLocaleString() :
     '50% deposit $' + Math.round(depositRequired).toLocaleString();
   status('✓ Saved — ' + priceType + ' $' + Math.round(priceVal).toLocaleString() + ' · ' + depositLabel);
+}
+
+// v3.58.0 - Clear Acceptance. Works on the open estimate letter only. The cloud decides: it refuses
+// while the letter has a payment, a scheduled install or an invoice, and this screen changes only
+// after the cloud confirms.
+let _caBusy = false;
+async function clearAcceptanceUi() {
+  if (_caBusy) return;
+  const job = curIdx >= 0 ? jobs[curIdx] : null;
+  if (!job || !job.id) { alert('Open an estimate first.'); return; }
+  if (!settings.scriptUrl) { alert('Clearing an acceptance needs the cloud connection (see the Setup tab).'); return; }
+  if (Number(job.depositPaid) > 0) {
+    alert('This estimate has a deposit of $' + Number(job.depositPaid).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+      '.\n\nRemove the deposit first: on the Job Board use Reverse Deposit. After that, come back and clear the acceptance.');
+    return;
+  }
+  const price = Number(job.contractPrice) > 0 ? ' (accepted at $' + Math.round(job.contractPrice).toLocaleString() + (job.contractPriceType ? ', ' + job.contractPriceType + ' price' : '') + ')' : '';
+  if (!confirm('Clear the acceptance on ' + job.id + (job.custName ? ' for ' + job.custName : '') + price + '?\n\nThe estimate goes back to Sent and the accepted price is removed. Other estimates for this customer are not changed.')) return;
+  const btn = document.getElementById('wf_clear_accept'), label = btn ? btn.textContent : '';
+  _caBusy = true; if (btn) { btn.disabled = true; btn.textContent = 'Clearing...'; }
+  try {
+    const res = await cloudCall({ action: 'clearAcceptance', data: { estimateId: job.id } });
+    if (!res || res.error || !res.success) throw new Error((res && res.error) || 'No reply from the cloud. Is Code45 deployed?');
+    const j = jobs.find(x => x.id === job.id) || job;
+    Object.assign(j, { propStatus: res.status, contractPrice: 0, contractPriceType: '', depositRequired: 0, balanceDue: 0, statusChangedAt: new Date().toISOString() });
+    persistJobs();
+    if (curIdx >= 0 && jobs[curIdx] && jobs[curIdx].id === job.id) {
+      const sel = document.getElementById('propStatus'); if (sel) sel.value = res.status;
+      updateBadge();
+    }
+    renderBoard();
+    showToast('Acceptance cleared on ' + job.id + '. Status is now ' + res.status + '.' + (res.linkClosed ? ' The customer accepted on the proposal link, so that link stays closed. Send a new proposal link if they need one.' : ''), res.linkClosed ? 9000 : 5000);
+  } catch (e) {
+    alert('Not cleared.\n\n' + e.message);
+  } finally {
+    _caBusy = false; if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
 }
 
 // ── RECORD DEPOSIT ────────────────────────────────
