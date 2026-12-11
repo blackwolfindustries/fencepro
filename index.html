@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.60.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.61.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -22952,7 +22952,7 @@ async function woExtend() {
   } catch (e) { showToast(e.message, 6000); }
 }
 </script>
-<!-- ══ FENCE DRAWING (v3.55.1) ═════════════════════════════════════
+<!-- ══ FENCE DRAWING (v3.61.0) ═════════════════════════════════════
      One drawing per estimate letter. Visual reference only. It reads Total LF to
      compare, and never writes to the estimate. -->
 <style>
@@ -22972,6 +22972,8 @@ async function woExtend() {
 #mDrawing #dwState{min-width:70px;text-align:right;white-space:nowrap}
 #mDrawing .dw-card{background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);padding:10px}
 #mDrawing .dw-h{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px;color:var(--text3)}
+#mDrawing .dw-sw{width:28px;height:28px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 0 1px var(--border);cursor:pointer;padding:0}
+#mDrawing .dw-sw.on{box-shadow:0 0 0 3px #f26522}
 #mDrawing .dw-cap{font-size:11px;font-weight:700;color:var(--text3);margin-bottom:3px}
 #mDrawing .dw-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
 #mDrawing .dw-hint{font-size:11px;line-height:1.5;color:var(--text3)}
@@ -22990,6 +22992,9 @@ async function woExtend() {
       <span class="dw-title" id="dwTitle">Drawing</span>
       <button class="btn btn-sm" data-tool="draw">Draw</button>
       <button class="btn btn-sm" data-tool="house">House box</button>
+      <button class="btn btn-sm" data-tool="rect">Rectangle</button>
+      <button class="btn btn-sm" data-tool="oval">Circle</button>
+      <button class="btn btn-sm" data-tool="arrow">Arrow</button>
       <button class="btn btn-sm" data-tool="label">Text label</button>
       <span class="dw-gap"></span>
       <button class="btn btn-sm" id="dwUndo">Undo</button>
@@ -23014,6 +23019,8 @@ async function woExtend() {
           <b>Draw:</b> press, drag, let go. Start on a dot to connect.<br>
           <b>Change a line:</b> click it.<br>
           <b>Move a corner:</b> click its line, then drag an orange square.<br>
+          <b>Arrow, Rectangle, Circle:</b> pick the tool, then drag. Rectangle and Circle are for pools, sheds and the like.<br>
+          <b>Move or recolor:</b> click it, then drag it, or pick a color. Drag a square handle to resize or turn an arrow. Text moves the moment you drag it.<br>
           <b>Keys:</b> Enter keeps the footage, Delete removes, Esc deselects, Ctrl or Cmd + Z undoes.
         </div>
       </div>
@@ -23026,10 +23033,10 @@ async function woExtend() {
 const $ = id => document.getElementById(id);
 const svg = $('dwSvg'), art = $('dwArt'), panel = $('dwPanel');
 const GRID = 20;
-const blank = () => ({ v: 1, scale: 5, seq: 1, pts: {}, lines: [], houses: [], labels: [] });
+const blank = () => ({ v: 1, scale: 5, seq: 1, pts: {}, lines: [], houses: [], labels: [], arrows: [], shapes: [] });
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const isEmpty = x => !x.lines.length && !x.houses.length && !x.labels.length;
+const isEmpty = x => !x.lines.length && !x.houses.length && !x.labels.length && !(x.arrows || []).length && !(x.shapes || []).length;
 const r2 = n => Math.round(n * 100) / 100;
 
 let d = blank(), tool = 'draw', sel = null, drag = null, history = [], typing = null;
@@ -23037,7 +23044,7 @@ let estId = '', baseAt = '', savedJson = '', saving = false, opening = false;
 const cache = {};   // estimate ID -> drawing from the cloud (null when it has none)
 
 const isOpen = () => !$('mDrawing').classList.contains('hidden');
-const content = x => JSON.stringify(isEmpty(x) ? null : [x.scale, x.pts, x.lines, x.houses, x.labels]);
+const content = x => JSON.stringify(isEmpty(x) ? null : [x.scale, x.pts, x.lines, x.houses, x.labels, x.arrows || [], x.shapes || []]);
 const dirty = () => content(d) !== savedJson;
 const curId = () => (typeof curIdx !== 'undefined' && curIdx >= 0 && jobs[curIdx] && jobs[curIdx].id) ? jobs[curIdx].id : '';
 const formLF = () => Number(($('totalLF') || {}).value) || 0;
@@ -23201,6 +23208,44 @@ function insideSide(l) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0 ? 1 : -1;
 }
 
+// ── v3.61.0: arrows, shapes, colored and movable text ───────────
+const COLORS = ['#1B2B4B', '#D92D20', '#F26522', '#1570EF', '#079455', '#7A3FD1', '#667085', '#111111'];
+const CNAME = ['Navy', 'Red', 'Orange', 'Blue', 'Green', 'Purple', 'Gray', 'Black'];
+const CAP = { arrows: 60, shapes: 40, labels: 60, houses: 20 };
+const lastColor = { arrow: '#D92D20', shape: '#1570EF' };
+const lsize = t => ({ 1: 12, 2: 15, 3: 22 })[t.size] || 15;
+const labelHit = (p, x) => { const fs = lsize(x); return Math.abs(p.x - x.x) < x.text.length * fs * 0.32 + 8 && Math.abs(p.y - x.y) < fs * 0.5 + 7; };
+const inRect = (p, h) => p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h;
+const inShape = (p, h) => h.kind === 'oval' ? Math.pow((p.x - h.x - h.w / 2) / (h.w / 2), 2) + Math.pow((p.y - h.y - h.h / 2) / (h.h / 2), 2) <= 1 : inRect(p, h);
+const lastIdx = (arr, fn) => { for (let i = arr.length - 1; i >= 0; i--) if (fn(arr[i])) return i; return -1; };
+const arrowSeg = a => [{ x: a.x1, y: a.y1 }, { x: a.x2, y: a.y2 }];
+const nearArrow = p => lastIdx(d.arrows, a => segDist(p, arrowSeg(a)[0], arrowSeg(a)[1]) < 9);
+const selRect = () => sel && sel.type === 'shape' ? d.shapes[sel.i] : sel && sel.type === 'house' ? d.houses[sel.i] : null;
+const corners = r => [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]];
+const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function itemMove(g, dx, dy) {   // moves the grabbed item from its starting copy by (dx, dy), kept on the page
+  const o = g.orig;
+  if (g.type === 'arrow') {
+    dx = clampN(dx, -Math.min(o.x1, o.x2), 1000 - Math.max(o.x1, o.x2)); dy = clampN(dy, -Math.min(o.y1, o.y2), 660 - Math.max(o.y1, o.y2));
+    const a = d.arrows[g.i]; a.x1 = o.x1 + dx; a.y1 = o.y1 + dy; a.x2 = o.x2 + dx; a.y2 = o.y2 + dy;
+  } else {
+    const list = g.type === 'label' ? d.labels : g.type === 'shape' ? d.shapes : d.houses, w = o.w || 0, h = o.h || 0;
+    dx = clampN(dx, -o.x, 1000 - w - o.x); dy = clampN(dy, -o.y, 660 - h - o.y);
+    list[g.i].x = o.x + dx; list[g.i].y = o.y + dy;
+  }
+}
+function arrowSvg(a, preview) {
+  const c = preview ? '#f26522' : a.color, dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+  const hl = Math.min(18, L * 0.6), hw = hl * 0.45, bx = a.x2 - ux * hl, by = a.y2 - uy * hl;
+  return '<line x1="' + a.x1 + '" y1="' + a.y1 + '" x2="' + bx + '" y2="' + by + '" stroke="' + c + '" stroke-width="4" stroke-linecap="round"' + (preview ? ' stroke-dasharray="6 4"' : '') + '/>' +
+    '<polygon points="' + a.x2 + ',' + a.y2 + ' ' + (bx - uy * hw) + ',' + (by + ux * hw) + ' ' + (bx + uy * hw) + ',' + (by - ux * hw) + '" fill="' + c + '"/>';
+}
+function shapeSvg(h, preview) {
+  const c = preview ? '#f26522' : h.color, st = ' fill="' + (preview ? 'none' : c) + '" fill-opacity="0.16" stroke="' + c + '" stroke-width="2.5"' + (preview ? ' stroke-dasharray="6 4"' : '');
+  return h.kind === 'oval' ? '<ellipse cx="' + (h.x + h.w / 2) + '" cy="' + (h.y + h.h / 2) + '" rx="' + h.w / 2 + '" ry="' + h.h / 2 + '"' + st + '/>' : '<rect x="' + h.x + '" y="' + h.y + '" width="' + h.w + '" height="' + h.h + '"' + st + '/>';
+}
+const handleSvg = (x, y) => '<rect x="' + (x - 7) + '" y="' + (y - 7) + '" width="14" height="14" fill="#fff" stroke="#f26522" stroke-width="3" style="cursor:move"/>';
+
 svg.addEventListener('pointerdown', e => {
   if (e.button !== 0 || drag) return;
   e.preventDefault();
@@ -23215,11 +23260,30 @@ svg.addEventListener('pointerdown', e => {
     return;
   }
   if (tool === 'house') { drag = { kind: 'house', a: snap(p), b: snap(p) }; return; }
+  if (tool === 'arrow') { drag = { kind: 'arrow', a: snap(p), b: snap(p) }; return; }
+  if (tool === 'rect' || tool === 'oval') { drag = { kind: 'shape', shape: tool, a: snap(p), b: snap(p) }; return; }
   if (sel && sel.type === 'line' && sel.edit) {
     const l = d.lines[sel.i];
     const hit = [l.a, l.b].find(id => dist(p, d.pts[id]) < 14);
     if (hit) { drag = { kind: 'move', id: hit, other: hit === l.a ? l.b : l.a, before: clone(d), moved: false }; return; }
   }
+  // handles of the selected arrow, shape or house box
+  if (sel && sel.type === 'arrow' && d.arrows[sel.i]) {
+    const a = d.arrows[sel.i];
+    const w = dist(p, { x: a.x1, y: a.y1 }) < 14 ? 1 : dist(p, { x: a.x2, y: a.y2 }) < 14 ? 2 : 0;
+    if (w) { drag = { kind: 'arrowend', which: w, i: sel.i, before: clone(d), moved: false }; return; }
+  }
+  const sr = selRect();
+  if (sr) {
+    const ci = corners(sr).findIndex(c => dist(p, { x: c[0], y: c[1] }) < 14);
+    if (ci >= 0) { const o = corners(sr)[3 - ci]; drag = { kind: 'resize', type: sel.type, i: sel.i, fx: o[0], fy: o[1], before: clone(d), moved: false }; return; }
+  }
+  // text is grabbed the moment it is pressed
+  const lg = lastIdx(d.labels, x => labelHit(p, x));
+  if (lg >= 0) { sel = { type: 'label', i: lg }; drag = { kind: 'moveitem', type: 'label', i: lg, start: p, orig: clone(d.labels[lg]), before: clone(d), moved: false }; render(); return; }
+  // a selected arrow, shape or house box is dragged by its body
+  if (sel && sel.type === 'arrow' && d.arrows[sel.i] && nearArrow(p) === sel.i) { drag = { kind: 'moveitem', type: 'arrow', i: sel.i, start: p, orig: clone(d.arrows[sel.i]), before: clone(d), moved: false }; return; }
+  if (sr && inShape(p, sr) && !nearLine(p)) { drag = { kind: 'moveitem', type: sel.type, i: sel.i, start: p, orig: clone(sr), before: clone(d), moved: false }; return; }
   const id = nearPoint(p);
   const a = id ? { x: d.pts[id].x, y: d.pts[id].y, id } : snap(p);
   drag = { kind: 'line', down: p, a, b: a, moved: false };
@@ -23227,8 +23291,26 @@ svg.addEventListener('pointerdown', e => {
 svg.addEventListener('pointermove', e => {
   if (!drag) return;
   const p = pos(e);
-  if (drag.kind === 'house') drag.b = snap(p);
-  else if (drag.kind === 'move') {
+  if (drag.kind === 'house' || drag.kind === 'arrow' || drag.kind === 'shape') drag.b = snap(p);
+  else if (drag.kind === 'moveitem') {
+    let dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+    if (drag.type !== 'label') { dx = Math.round(dx / GRID) * GRID; dy = Math.round(dy / GRID) * GRID; } else { dx = Math.round(dx); dy = Math.round(dy); }
+    if (dx || dy) drag.moved = true;
+    itemMove(drag, dx, dy);
+  } else if (drag.kind === 'arrowend') {
+    const q = snap(p), a = d.arrows[drag.i], fixed = drag.which === 1 ? { x: a.x2, y: a.y2 } : { x: a.x1, y: a.y1 };
+    if ((q.x !== fixed.x || q.y !== fixed.y) && (drag.which === 1 ? (q.x !== a.x1 || q.y !== a.y1) : (q.x !== a.x2 || q.y !== a.y2))) {
+      if (drag.which === 1) { a.x1 = q.x; a.y1 = q.y; } else { a.x2 = q.x; a.y2 = q.y; }
+      drag.moved = true;
+    }
+  } else if (drag.kind === 'resize') {
+    const q = snap(p), r = (drag.type === 'shape' ? d.shapes : d.houses)[drag.i];
+    let nx = q.x, ny = q.y;
+    if (Math.abs(nx - drag.fx) < GRID) nx = drag.fx + (nx >= drag.fx ? GRID : -GRID);
+    if (Math.abs(ny - drag.fy) < GRID) ny = drag.fy + (ny >= drag.fy ? GRID : -GRID);
+    nx = clampN(nx, 0, 1000); ny = clampN(ny, 0, 660);
+    if (Math.abs(nx - drag.fx) >= GRID && Math.abs(ny - drag.fy) >= GRID) { r.x = Math.min(nx, drag.fx); r.y = Math.min(ny, drag.fy); r.w = Math.abs(nx - drag.fx); r.h = Math.abs(ny - drag.fy); drag.moved = true; }
+  } else if (drag.kind === 'move') {
     const q = snap(p), old = d.pts[drag.id];
     if ((q.x !== old.x || q.y !== old.y) && dist(q, d.pts[drag.other]) > 0) {
       d.pts[drag.id] = q; drag.moved = true;
@@ -23244,7 +23326,20 @@ svg.addEventListener('pointerup', () => {
   if (!drag) return;
   const g = drag; drag = null;
   let fresh = false;
-  if (g.kind === 'house') {
+  if (g.kind === 'arrow') {
+    if (dist(g.a, g.b) >= GRID * 0.8) {
+      if (d.arrows.length >= CAP.arrows) showToast('That is the most arrows one drawing can hold (' + CAP.arrows + ').', 4500);
+      else { snapshot(); d.arrows.push({ x1: g.a.x, y1: g.a.y, x2: g.b.x, y2: g.b.y, color: lastColor.arrow }); sel = { type: 'arrow', i: d.arrows.length - 1 }; tool = 'draw'; }
+    }
+  } else if (g.kind === 'shape') {
+    const w = Math.abs(g.b.x - g.a.x), h = Math.abs(g.b.y - g.a.y);
+    if (w >= GRID && h >= GRID) {
+      if (d.shapes.length >= CAP.shapes) showToast('That is the most shapes one drawing can hold (' + CAP.shapes + ').', 4500);
+      else { snapshot(); d.shapes.push({ kind: g.shape === 'oval' ? 'oval' : 'rect', x: Math.min(g.a.x, g.b.x), y: Math.min(g.a.y, g.b.y), w, h, color: lastColor.shape, name: '' }); sel = { type: 'shape', i: d.shapes.length - 1 }; tool = 'draw'; }
+    }
+  } else if (g.kind === 'moveitem' || g.kind === 'resize' || g.kind === 'arrowend') {
+    if (g.moved) history.push(g.before);
+  } else if (g.kind === 'house') {
     const w = Math.abs(g.b.x - g.a.x), h = Math.abs(g.b.y - g.a.y);
     if (w >= GRID && h >= GRID) {
       snapshot();
@@ -23266,9 +23361,10 @@ svg.addEventListener('pointerup', () => {
     sel = { type: 'line', i };
   } else if (!g.moved) {
     const p = g.down, l = nearLine(p);
-    const lb = d.labels.findIndex(x => Math.abs(p.x - x.x) < x.text.length * 4.5 + 8 && Math.abs(p.y - x.y) < 14);
+    const lb = lastIdx(d.labels, x => labelHit(p, x));
+    const ar = nearArrow(p), sh = lastIdx(d.shapes, x => inShape(p, x));
     const h = d.houses.findIndex(x => p.x >= x.x && p.x <= x.x + x.w && p.y >= x.y && p.y <= x.y + x.h);
-    sel = lb >= 0 ? { type: 'label', i: lb } : l ? { type: 'line', i: d.lines.indexOf(l), edit: true } : h >= 0 ? { type: 'house', i: h } : null;
+    sel = lb >= 0 ? { type: 'label', i: lb } : l ? { type: 'line', i: d.lines.indexOf(l), edit: true } : ar >= 0 ? { type: 'arrow', i: ar } : sh >= 0 ? { type: 'shape', i: sh } : h >= 0 ? { type: 'house', i: h } : null;
   }
   render();
   if (fresh) { const f = $('dwFt'); if (f) { f.focus(); f.select(); } }
@@ -23305,6 +23401,10 @@ function render(live) {
     const on = sel && sel.type === 'house' && sel.i === i;
     s += '<rect x="' + h.x + '" y="' + h.y + '" width="' + h.w + '" height="' + h.h + '" fill="#e9ecf2" stroke="' + (on ? '#f26522' : '#98a2b3') + '" stroke-width="2"/>' + text(h.x + h.w / 2, h.y + h.h / 2, 'HOUSE', '#667085');
   });
+  d.shapes.forEach((h, i) => {
+    s += shapeSvg(h, false);
+    if (h.name) s += text(h.x + h.w / 2, h.y + h.h / 2, h.name, h.color, 15);
+  });
   d.lines.forEach((l, i) => {
     const a = d.pts[l.a], b = d.pts[l.b];
     if (sel && sel.type === 'line' && sel.i === i) s += seg(a, b, '#ffd9bf', 14);
@@ -23322,11 +23422,20 @@ function render(live) {
     const off = 12 + Math.abs(nx) * (label.length * 3.6);
     s += text((a.x + b.x) / 2 + nx * off, (a.y + b.y) / 2 + ny * off, label, l.type === 'gate' ? '#c2500f' : l.type === 'demo' ? '#b42318' : l.type === 'existing' ? '#667085' : '#1b2b4b');
   });
-  d.labels.forEach((x, i) => { s += text(x.x, x.y, x.text, sel && sel.type === 'label' && sel.i === i ? '#f26522' : '#475467', 15); });
+  d.arrows.forEach((a, i) => { if (sel && sel.type === 'arrow' && sel.i === i) s += seg({ x: a.x1, y: a.y1 }, { x: a.x2, y: a.y2 }, '#ffd9bf', 14); s += arrowSvg(a, false); });
+  d.labels.forEach((x, i) => {
+    const on = sel && sel.type === 'label' && sel.i === i, fs = lsize(x), hw = x.text.length * fs * 0.32 + 8;
+    if (on) s += '<rect x="' + (x.x - hw) + '" y="' + (x.y - fs * 0.5 - 5) + '" width="' + hw * 2 + '" height="' + (fs + 10) + '" rx="5" fill="#ffe9db" stroke="#f26522" stroke-width="1.5"/>';
+    s += text(x.x, x.y, x.text, x.color || '#475467', fs);
+  });
+  { const r = selRect(); if (r) corners(r).forEach(c => { s += handleSvg(c[0], c[1]); }); }
+  if (sel && sel.type === 'arrow' && d.arrows[sel.i]) { const a = d.arrows[sel.i]; s += handleSvg(a.x1, a.y1) + handleSvg(a.x2, a.y2); }
   if (sel && sel.type === 'line' && sel.edit && d.lines[sel.i]) [d.lines[sel.i].a, d.lines[sel.i].b].forEach(id => {
     const p = d.pts[id]; s += '<rect x="' + (p.x - 7) + '" y="' + (p.y - 7) + '" width="14" height="14" fill="#fff" stroke="#f26522" stroke-width="3" style="cursor:move"/>';
   });
   if (drag && drag.kind === 'line' && drag.moved) s += seg(drag.a, drag.b, '#f26522', 3, '6 4') + text(drag.b.x, drag.b.y - 18, '~' + Math.round(dist(drag.a, drag.b) / GRID * d.scale) + "'", '#c2500f', 16);
+  if (drag && drag.kind === 'arrow' && dist(drag.a, drag.b) > 0) s += arrowSvg({ x1: drag.a.x, y1: drag.a.y, x2: drag.b.x, y2: drag.b.y }, true);
+  if (drag && drag.kind === 'shape') s += shapeSvg({ kind: drag.shape, x: Math.min(drag.a.x, drag.b.x), y: Math.min(drag.a.y, drag.b.y), w: Math.abs(drag.b.x - drag.a.x), h: Math.abs(drag.b.y - drag.a.y) }, true);
   if (drag && drag.kind === 'house') s += '<rect x="' + Math.min(drag.a.x, drag.b.x) + '" y="' + Math.min(drag.a.y, drag.b.y) + '" width="' + Math.abs(drag.b.x - drag.a.x) + '" height="' + Math.abs(drag.b.y - drag.a.y) + '" fill="none" stroke="#f26522" stroke-dasharray="6 4" stroke-width="2"/>';
   art.innerHTML = s;
   if (live) return;
@@ -23336,6 +23445,7 @@ function render(live) {
 }
 const btns = (act, cur, opts) => '<div class="dw-row">' + opts.map(o => '<button class="btn btn-sm' + (String(cur) === String(o[0]) ? ' on' : '') + '" data-act="' + act + '" data-v="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>';
 const doneRow = what => '<div class="dw-row" style="margin:0"><button class="btn btn-sm" data-act="delete">Delete' + what + '</button><button class="btn btn-sm" data-act="done">Done</button></div>';
+const swatches = cur => '<div class="dw-cap">Color</div><div class="dw-row">' + COLORS.map((c, i) => '<button class="dw-sw' + (String(cur || '').toUpperCase() === c ? ' on' : '') + '" style="background:' + c + '" title="' + CNAME[i] + '" data-act="color" data-v="' + c + '"></button>').join('') + '</div>';
 function renderPanel() {
   if (sel && sel.type === 'line' && d.lines[sel.i]) {
     const l = d.lines[sel.i];
@@ -23354,9 +23464,21 @@ function renderPanel() {
     }
     panel.innerHTML = h + doneRow(' line');
   } else if (sel && sel.type === 'label' && d.labels[sel.i]) {
-    panel.innerHTML = '<div class="dw-h">Text label</div><input class="dw-in" id="dwTxt" maxlength="60" value="' + esc(d.labels[sel.i].text) + '">' + doneRow('');
+    const t = d.labels[sel.i];
+    panel.innerHTML = '<div class="dw-h">Text label</div><input class="dw-in" id="dwTxt" maxlength="60" value="' + esc(t.text) + '">' +
+      '<div class="dw-cap">Size</div>' + btns('lsize', t.size || 2, [[1, 'Small'], [2, 'Medium'], [3, 'Large']]) + swatches(t.color) +
+      '<div class="dw-hint" style="margin-bottom:8px">Drag the text to move it.</div>' + doneRow('');
+  } else if (sel && sel.type === 'arrow' && d.arrows[sel.i]) {
+    panel.innerHTML = '<div class="dw-h">Arrow</div>' + swatches(d.arrows[sel.i].color) +
+      '<div class="dw-row"><button class="btn btn-sm" data-act="flip">Flip direction</button></div>' +
+      '<div class="dw-hint" style="margin-bottom:8px">Drag the arrow to move it. Drag a square at either end to stretch or turn it.</div>' + doneRow(' arrow');
+  } else if (sel && sel.type === 'shape' && d.shapes[sel.i]) {
+    const h = d.shapes[sel.i];
+    panel.innerHTML = '<div class="dw-h">' + (h.kind === 'oval' ? 'Circle' : 'Rectangle') + '</div><div class="dw-cap">Name inside it (optional)</div><input class="dw-in" id="dwName" maxlength="30" placeholder="e.g. Pool" value="' + esc(h.name || '') + '">' +
+      '<div class="dw-cap">Shape</div>' + btns('kind', h.kind, [['rect', 'Rectangle'], ['oval', 'Circle']]) + swatches(h.color) +
+      '<div class="dw-hint" style="margin-bottom:8px">Drag it to move. Drag a corner square to resize. This is a picture only and does not change any footage.</div>' + doneRow(' shape');
   } else if (sel && sel.type === 'house' && d.houses[sel.i]) {
-    panel.innerHTML = '<div class="dw-h">House box</div>' + doneRow('');
+    panel.innerHTML = '<div class="dw-h">House box</div><div class="dw-hint" style="margin-bottom:8px">Drag it to move. Drag a corner square to resize.</div>' + doneRow('');
   } else {
     sel = null;
     panel.innerHTML = '<div class="dw-h">Nothing selected</div><div class="dw-hint">Draw a line, or click one to change it.</div>';
@@ -23377,6 +23499,8 @@ function remove() {
   snapshot();
   if (sel.type === 'line') { d.lines.splice(sel.i, 1); dropLoosePoints(); }
   else if (sel.type === 'label') d.labels.splice(sel.i, 1);
+  else if (sel.type === 'arrow') d.arrows.splice(sel.i, 1);
+  else if (sel.type === 'shape') d.shapes.splice(sel.i, 1);
   else d.houses.splice(sel.i, 1);
   sel = null; render();
 }
@@ -23385,6 +23509,16 @@ panel.addEventListener('click', e => {
   const act = b.dataset.act, v = b.dataset.v;
   if (act === 'delete') return remove();
   if (act === 'done') { sel = null; return render(); }
+  if (sel.type !== 'line') {
+    snapshot();
+    const it = sel.type === 'arrow' ? d.arrows[sel.i] : sel.type === 'shape' ? d.shapes[sel.i] : sel.type === 'label' ? d.labels[sel.i] : null;
+    if (!it) return;
+    if (act === 'color' && COLORS.indexOf(v) >= 0) { it.color = v; if (sel.type === 'arrow') lastColor.arrow = v; if (sel.type === 'shape') lastColor.shape = v; }
+    else if (act === 'lsize') it.size = Number(v);
+    else if (act === 'kind') it.kind = v === 'oval' ? 'oval' : 'rect';
+    else if (act === 'flip' && sel.type === 'arrow') { const x = it.x1, y = it.y1; it.x1 = it.x2; it.y1 = it.y2; it.x2 = x; it.y2 = y; }
+    render(); return;
+  }
   const l = d.lines[sel.i];
   snapshot();
   if (act === 'type') {
@@ -23405,6 +23539,7 @@ panel.addEventListener('input', e => {
   if (typing !== e.target) { snapshot(); typing = e.target; $('dwUndo').disabled = false; }
   if (e.target.id === 'dwFt') { const n = parseFloat(e.target.value); d.lines[sel.i].ft = isFinite(n) && n >= 0 ? n : null; }
   if (e.target.id === 'dwTxt') d.labels[sel.i].text = e.target.value || 'Label';
+  if (e.target.id === 'dwName' && d.shapes[sel.i]) d.shapes[sel.i].name = e.target.value.slice(0, 30);
   render(true); renderTotals(); paintState();
 });
 panel.addEventListener('focusout', () => { typing = null; });
