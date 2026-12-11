@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.58.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.59.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -5348,6 +5348,7 @@ function applyTheme(raw) {
     <div class="vp-hint" style="margin-bottom:10px">Job details come from the saved estimate. Save the estimate first if you changed the address, footage or gates. The work order never shows pricing.</div>
     <div id="woLive" style="display:none"></div>
     <div id="woRestored" style="display:none;border:1px solid var(--orange);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px">Restored your unsaved edits from this device. <button class="btn btn-ghost" onclick="woDiscardLocal()">Discard them</button></div>
+    <div id="woSiteWrap" class="f" style="margin-bottom:8px"><label>Job site for this work order <span style="font-weight:400;text-transform:none;color:var(--text3)">(the estimate is not changed)</span></label><select id="woSite" onchange="woSiteChange()"></select><div id="woSiteNote" style="display:none;font-size:11px;font-weight:700;color:var(--orange);margin-top:3px">This is not the address on the estimate.</div></div>
     <div id="woLocked" style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;background:var(--surface2);font-size:13px;line-height:1.7"></div>
     <div class="fg2" style="gap:10px">
       <div class="f"><label>Subcontractor</label><input id="woSub" list="woSubList" autocomplete="off" placeholder="Pick from your list or type a name"><datalist id="woSubList"></datalist></div>
@@ -22694,6 +22695,7 @@ function woLocalRestore() {
   woEl('woSub').value = f.subName || ''; woEl('woTarget').value = f.targetDate || ''; woEl('woGateNote').value = f.gateNote || '';
   woEl('woScope').value = f.scopeText || ''; woEl('woNotes').value = f.jobNotes || ''; woEl('woChange').value = f.changeNote || '';
   woEl('woMat').checked = f.includeMaterials !== false;
+  woSiteRestore(f.site);
   woEl('woRestored').style.display = '';
 }
 function woDiscardLocal() { woLocalClear(); woFill(true); woBase = woSnap(); }
@@ -22734,9 +22736,12 @@ function woFill(resetFields) {
   const c = woCtx, w = c.wo, L = c.locked;
   const nextRev = woNextRev();
   woEl('woTitle').textContent = 'Work Order' + (w ? ' ' + w.woId : '') + ' · ' + (w && w.draft ? 'editing Rev ' + nextRev + ' (draft)' : (w && w.live ? 'new Rev ' + nextRev : 'Rev 1'));
-  // locked job details
-  const addr = [L.address1, L.address2].filter(Boolean).join(', ');
-  const line2 = [L.city, [L.state, L.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  { const src0 = (w && w.draft) ? w.draft : (w && w.live) ? w.live : null;
+    if (resetFields || !woSites) woSiteBuild(src0 ? src0.site : null); }
+  // locked job details (the job site comes from the picker above)
+  const S = woSiteCur();
+  const addr = [S.address1, S.address2].filter(Boolean).join(', ');
+  const line2 = [S.city, [S.state, S.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   woEl('woLocked').innerHTML =
     '<div><b>Customer:</b> ' + woEsc(L.customerName || '(none)') + ' &nbsp;&middot;&nbsp; <b>Estimate:</b> ' + woEsc(L.estimateTag) + '</div>' +
     (addr ? '<div><b>Job site:</b> ' + woEsc(addr) + ', ' + woEsc(line2) + '</div>' : '<div style="color:var(--red);font-weight:700">This estimate has no job address. Add it and save the estimate before publishing.</div>') +
@@ -22838,7 +22843,47 @@ function woFields() {
   const sub = loadSubs().find(s => String(s.name || '').trim().toLowerCase() === name.toLowerCase());
   return { subId: sub ? sub.id : '', subName: name, targetDate: woEl('woTarget').value, gateNote: woEl('woGateNote').value,
            scopeText: woEl('woScope').value, jobNotes: woEl('woNotes').value, changeNote: woEl('woChange').value,
-           includeMaterials: woEl('woMat').checked };
+           includeMaterials: woEl('woMat').checked, site: woSiteSel() };
+}
+// --- v3.59.0: job site picker. Options: the estimate's own address, the contact's main address, its extra properties.
+let woSites = null;
+function woSiteKey(a1, a2, city) { return propAddrKey(a1, a2) + '|' + String(city || '').toLowerCase().trim(); }
+function woSiteBuild(saved) {
+  const L = woCtx.locked, j = (typeof curIdx !== 'undefined' && curIdx >= 0) ? jobs[curIdx] : null;
+  const c = (j && j.contactUID && contacts.find(x => x.uid === j.contactUID)) || null;
+  const mk = (v, name, p) => ({ v: v, name: name, site: { label: p.label || '', address1: p.addr1 || '', address2: p.addr2 || '', city: p.city || '', state: p.state || 'NY', zip: String(p.zip || '').slice(0, 5) } });
+  const estKey = woSiteKey(L.address1, L.address2, L.city);
+  const list = [];
+  if (c && String(c.addr1 || '').trim()) list.push(mk('main', 'Main address', c));
+  if (c) getContactProps(c).forEach((p, i) => list.push(mk('p' + i, p.label || 'Property', p)));
+  woSites = [{ v: 'est', name: 'Estimate address', site: null, text: [L.address1, L.city].filter(Boolean).join(', ') || '(none)' }];
+  list.forEach(o => { if (woSiteKey(o.site.address1, o.site.address2, o.site.city) !== estKey) { o.text = [o.site.address1, o.site.city].filter(Boolean).join(', '); woSites.push(o); } });
+  let sel = 'est';
+  if (saved && saved.address1) {
+    const k = woSiteKey(saved.address1, saved.address2, saved.city);
+    const hit = woSites.find(o => o.site && woSiteKey(o.site.address1, o.site.address2, o.site.city) === k);
+    if (hit) sel = hit.v;
+    else if (k === estKey) sel = 'est';
+    else { woSites.push({ v: 'saved', name: 'Address saved on this work order', site: saved, text: [saved.address1, saved.city].filter(Boolean).join(', ') }); sel = 'saved'; }
+  }
+  woEl('woSite').innerHTML = woSites.map(o => '<option value="' + woEsc(o.v) + '">' + woEsc(o.name + ': ' + o.text) + '</option>').join('');
+  woEl('woSite').value = sel;
+  woEl('woSiteWrap').style.display = woSites.length > 1 ? '' : 'none';
+  woSiteNoteUpd();
+}
+function woSiteSel() { const o = woSites && woSites.find(x => x.v === woEl('woSite').value); return o ? o.site : null; }
+function woSiteCur() { return woSiteSel() || woCtx.locked; }
+function woSiteNoteUpd() { woEl('woSiteNote').style.display = woSiteSel() ? '' : 'none'; }
+function woSiteChange() { woSiteNoteUpd(); woFill(false); woLocalSave(); }
+function woSiteRestore(site) {
+  if (!woSites) return;
+  let v = 'est';
+  if (site && site.address1) {
+    const k = woSiteKey(site.address1, site.address2, site.city);
+    const hit = woSites.find(o => o.site && woSiteKey(o.site.address1, o.site.address2, o.site.city) === k);
+    if (hit) v = hit.v;
+  }
+  woEl('woSite').value = v; woSiteNoteUpd(); woFill(false);
 }
 function woSetBusy(b) { woBusy = b; ['woBtnPreview', 'woBtnSave', 'woBtnPublish'].forEach(id => { const e = woEl(id); if (e) e.disabled = b; }); }
 async function woSave(publish) {
