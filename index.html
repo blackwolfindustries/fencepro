@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.59.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.60.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -22935,7 +22935,8 @@ function woMsgText() {
   const s = w.liveSnap;
   const a1 = [s.address1, s.address2].filter(Boolean).join(' ');
   const line = [a1, s.city, [s.state, s.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  return [(s.companyName || '') + ' ' + (Number(s.rev) > 1 ? 'REVISED ' : '') + 'work order ' + s.woId + ' (Rev ' + s.rev + ')', line, woMapsLink(s) ? 'Map: ' + woMapsLink(s) : '', 'Work order: ' + woLinkUrl(w)].filter(Boolean).join('\n');
+  // v3.60.0 - a blank line between parts, and each link on its own line under its label
+  return [(s.companyName || '') + ' ' + (Number(s.rev) > 1 ? 'REVISED ' : '') + 'work order ' + s.woId + ' (Rev ' + s.rev + ')', line, woMapsLink(s) ? 'Map:\n' + woMapsLink(s) : '', 'Work order:\n' + woLinkUrl(w)].filter(Boolean).join('\n\n');
 }
 function woCopyText() { const t = woMsgText(); if (!t) { showToast('Publish the work order first.', 3500); return; } woCopy(t, 'Text message copied. Paste it into your message.'); }
 function woCopyLink() { const w = woCtx && woCtx.wo; if (!w) return; woCopy(woLinkUrl(w), 'Link copied.'); }
