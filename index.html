@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.62.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.63.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -21880,7 +21880,20 @@ document.addEventListener('click', (e) => {
 
 function bomQtyInput(i, v) {
   const l = bomState.lines[i]; if (!l) return;
-  l.qty = parseFloat(v) || 0; bomState.dirty = true; bomRecalc();
+  l.qty = parseFloat(v) || 0; bomState.dirty = true;
+  // v3.63.0 - changing a quantity also brings that line up to the current catalog (price, pack size, rounding).
+  // A price set on purpose for this bill is left alone. Nothing is saved until Save Bill.
+  const p = vParts.find(x => x.partId === l.partId), f = bomLineFlag(l);
+  if (p && p.active && f && f.indexOf('Catalog now') === 0) {
+    const old = l.price;
+    Object.assign(l, bomLineFromPart(p), { qty: l.qty }); delete l.priceOverride;
+    const pe = vpEl('bomPrice_' + i); if (pe) pe.value = l.price;
+    const row = vpEl('bomRow_' + i); if (row) { const w = row.querySelector('.vp-warn'); if (w) w.remove(); }
+    const anyOff = bomState.lines.some(x => { const g = bomLineFlag(x); return g && g !== 'Not in catalog' && g !== 'Part is inactive' && g.indexOf('Price set on this bill') !== 0; });
+    const rb = vpEl('bomRefreshBtn'); if (rb) rb.style.display = anyOff ? '' : 'none';
+    showToast(l.partNumber + ' updated to the catalog price ' + vpMoney(l.price) + (old !== l.price ? ' (was ' + vpMoney(old) + ')' : '') + '. Save the bill to keep it.', 4000);
+  }
+  bomRecalc();
 }
 // v3.39.5 - edit a line's price right on the bill.
 // The totals follow as you type. When you finish, a box asks whether the catalog
@@ -22074,7 +22087,7 @@ function bomSortG(gi, key) {
 
 // ===== v3.40.0 - Labor on the Bill of Materials =====
 // Posts are counted from each line's catalog Sub Type. Labor never appears on the supplier order form or email.
-const BOM_POST_SUBS = ['END POST', 'CORNER POST', 'LINE POST', 'BLANK POST', 'WOOD POST', 'GATE POST'];
+const BOM_POST_SUBS = ['END POST', 'CORNER POST', 'LINE POST', 'BLANK POST', 'WOOD POST', 'GATE POST', 'POST'];   // v3.63.0 plain POST (2" and 1-5/8" pipe posts) now counts
 function bomNormSub(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
 function bomLabBlank() { return { subId:'', subName:'', postRate:0, singleRate:85, doubleRate:150, singleQty:'', doubleQty:'', postOverride:'', coreQty:'', coreRate:65 }; }
 function bomLab() { if (!bomState.labor) bomState.labor = bomLabBlank(); return bomState.labor; }
