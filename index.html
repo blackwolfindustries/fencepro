@@ -1444,13 +1444,14 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.64.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.65.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
     <button class="nav-tab" onclick="show('board')">Job Board</button>
     <button class="nav-tab" onclick="show('jobs')">👥 CRM</button>
     <button class="nav-tab" onclick="show('summary')">📊 Job Summary</button>
+    <button class="nav-tab" onclick="show('costs')">💰 Job Costs</button>
     <button class="nav-tab" onclick="show('invoices')">🧾 Invoices</button>
     <button class="nav-tab" onclick="show('calendar')">📅 Calendar</button>
     <button class="nav-tab" onclick="show('parts')">Parts DB</button>
@@ -1502,6 +1503,7 @@ function applyTheme(raw) {
     <button class="mob-nav-btn" onclick="show('board');fpToggleDrawer()">Job Board</button>
     <button class="mob-nav-btn" onclick="show('jobs');fpToggleDrawer()">👥 CRM</button>
     <button class="mob-nav-btn" onclick="show('summary');fpToggleDrawer()">📊 Job Summary</button>
+    <button class="mob-nav-btn" onclick="show('costs');fpToggleDrawer()">💰 Job Costs</button>
     <button class="mob-nav-btn" onclick="show('invoices');fpToggleDrawer()">🧾 Invoices</button>
     <button class="mob-nav-btn" onclick="show('calendar');fpToggleDrawer()">📅 Calendar</button>
     <button class="mob-nav-btn" onclick="show('parts');fpToggleDrawer()">Parts DB</button>
@@ -2399,6 +2401,33 @@ function applyTheme(raw) {
 
 <!-- ══ PARTS DB ═══════════════════════════════════════════ -->
 <!-- ══ INVOICES SCREEN ══════════════════════════════════════ -->
+<!-- ══ JOB COSTS SCREEN (v3.65.1) ══════════════════════════════
+     One list of every estimate that can take costs, with the same
+     margin card as the Estimator sidebar and aggregate totals on top. -->
+<div id="s-costs" class="screen">
+  <div class="screen-header">
+    <span class="screen-title">💰 Job Costs</span>
+    <div style="margin-left:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <input id="jcSearch" placeholder="🔍 Name, job #, address..." autocomplete="off" oninput="jcRenderAll()"
+        style="width:240px;padding:6px 10px;font-size:13px;border-radius:6px;border:1.5px solid var(--border2);background:var(--surface);color:var(--text);outline:none;font-family:var(--sans)">
+      <select id="jcFilter" onchange="jcSetFilter(this.value)"
+        style="max-width:230px;padding:6px 8px;font-size:13px;border-radius:6px;border:1.5px solid var(--border2);background:var(--surface);color:var(--text);outline:none;font-family:var(--sans)">
+        <option value="all">All jobs</option>
+        <option value="active">Active (Accepted to Invoiced)</option>
+        <option value="paid">Paid in Full</option>
+        <option value="other">Lost / On Hold</option>
+      </select>
+      <span id="jcCount" style="font-size:12px;color:var(--text3)"></span>
+    </div>
+    <button class="btn btn-sm" style="margin-left:auto" onclick="jcRefresh()">↻ Refresh</button>
+  </div>
+
+  <div style="padding:18px;overflow-y:auto;flex:1;background:var(--bg);display:flex;flex-direction:column;gap:14px">
+    <div id="jcAgg"></div>
+    <div id="jcList" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+</div>
+
 <div id="s-invoices" class="screen">
   <div style="padding:12px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--surface)">
     <span style="font-size:15px;font-weight:800;color:var(--navy)">🧾 Invoices</span>
@@ -7070,7 +7099,7 @@ function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('s-' + id).classList.add('active');
-  const map = {est:0,board:1,jobs:2,summary:3,invoices:4,calendar:5,parts:6,vparts:7,analytics:8,setup:9};
+  const map = {est:0,board:1,jobs:2,summary:3,costs:4,invoices:5,calendar:6,parts:7,vparts:8,analytics:9,setup:10};   // v3.65.1 - Job Costs tab added after Job Summary
   document.querySelectorAll('.nav-tab')[map[id]].classList.add('active');
   try { document.querySelectorAll('.nav-tab')[map[id]].scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) {}   // v3.41.4 - keep the active tab visible when the tab row scrolls
   // Sync active state on mobile drawer buttons
@@ -7082,6 +7111,7 @@ function show(id) {
   }
   if (id === 'jobs')      { updateSortIcons(); renderCRM(); loadAppts(); }
   if (id === 'vparts')    { vpOnShow(); }   // v3.32.0
+  if (id === 'costs')     { jcOnShow(); }   // v3.65.1
   if (id === 'summary')   {
     // Restore search input to last searched job
     if (_lastSummaryPrefix) {
@@ -7752,6 +7782,7 @@ async function loadCloudJobCosts() {
     localStorage.setItem('fp_jobCosts', JSON.stringify(legacyMerged));
 
     console.log('Job costs synced from Sheets:', data.costs.length, 'entries across', Object.keys(cloudByEst).length, 'estimates');
+    if (typeof jcAfterCloud === 'function') jcAfterCloud();   // v3.65.1 - redraw the Job Costs page if it is open
   } catch(e) {
     console.log('Cloud job costs sync failed (non-fatal):', e.message);
   }
@@ -15481,7 +15512,8 @@ function saveEstCostData(estimateId, data) {
   all[estimateId] = data;
   localStorage.setItem('fp_jobCosts2', JSON.stringify(all));
 
-  // Cloud sync — fire-and-forget
+  // Cloud sync — fire-and-forget (v3.65.1: also returns a promise, true when every save landed; callers may ignore it)
+  const syncs = [];
   if (settings.scriptUrl) {
     const prevMap = {};
     (previous.costs || []).forEach(c => { prevMap[c.id] = c; });
@@ -15491,7 +15523,7 @@ function saveEstCostData(estimateId, data) {
         prev.vendor !== c.vendor || prev.desc !== c.desc || prev.date !== c.date;
       if (changed) {
         const prefix = estimateId.split('-')[0] || '';
-        cloudCall({
+        syncs.push(cloudCall({
           action: 'saveJobCost',
           data: {
             costId:     c.id,
@@ -15504,13 +15536,15 @@ function saveEstCostData(estimateId, data) {
             amount:     c.amount || 0,
             createdAt:  c.createdAt || new Date().toISOString()
           }
-        }).catch(e => {
+        }).then(() => true).catch(e => {
           console.warn('Cost sync failed:', c.id, e);
           showToast('⚠ Expense saved locally but did not sync to the cloud — check connection', 4500);
-        });
+          return false;
+        }));
       }
     });
   }
+  return Promise.all(syncs).then(r => r.every(Boolean));
 }
 
 // ── Active modal state ──────────────────────────
@@ -15607,6 +15641,7 @@ function saveJobCostEntry() {
   saveEstCostData(_costEstimateId, data);
   closeM('mAddCost');
   updateJobCostsPanel(val('propStatus'));
+  jcAfterChange(_costEstimateId);   // v3.65.1 - keep an open Job Costs page current
   showToast(_costEditId ? '✓ Expense updated' : '✓ Expense added');
 }
 
@@ -15632,12 +15667,410 @@ function confirmDeleteEstCost(estimateId, costId) {
       });
   }
   updateJobCostsPanel(val('propStatus'));
+  jcAfterChange(estimateId);   // v3.65.1
   showToast('🗑 Expense deleted');
 }
 
 function cancelDeleteEstCost(costId) {
   const wrap = document.getElementById('cost-del-confirm-' + costId);
   if (wrap) wrap.style.display = 'none';
+}
+
+
+// ════════════════════════════════════════════════
+// JOB COSTS PAGE (v3.65.1)
+// One list of every estimate that can take costs. Entries go through
+// getEstCostData / saveEstCostData, the same routines the Estimator sidebar
+// uses, so storage and cloud sync are unchanged. Contract Price is taken the
+// same way as the sidebar card (calc_final, then finalPrice) so the numbers match.
+// The top banner counts only jobs with a Material cost, a Labor cost and a price.
+// ════════════════════════════════════════════════
+const JC_FILTERS = {
+  active: ['Accepted','Deposit Received','Scheduled','In Progress','Ready for Invoice','Invoiced'],
+  paid:   ['Paid in Full'],
+  other:  ['Lost','On Hold'],
+  all:    null
+};
+let _jcFilter = 'all';
+try {
+  const _jcSaved = localStorage.getItem('fp_jcFilter');
+  if (_jcSaved && Object.prototype.hasOwnProperty.call(JC_FILTERS, _jcSaved)) _jcFilter = _jcSaved;
+} catch (e) {}
+let _jcOpen    = new Set();   // estimate ids whose row is open
+let _jcKeys    = [];          // row number -> estimate id (rebuilt on every full render)
+let _jcSticky  = {};          // per estimate: category, supplier and date kept between entries
+let _jcPending = {};          // per estimate: cloud saves still in flight
+let _jcFail    = {};          // per estimate: a cloud save failed on this device
+let _jcLastCostLoad = 0;
+
+const jcFmt  = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const jcFmtR = n => '$' + Math.round(n || 0).toLocaleString();
+function jcAttr(s) { return escHtml(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+function jcLoadAll() {
+  try { return JSON.parse(localStorage.getItem('fp_jobCosts2') || '{}') || {}; } catch (e) { return {}; }
+}
+
+// Same statuses that may take costs on the Estimator tab (nothing before Accepted), minus Void.
+// An estimate that already has costs is always listed, whatever its status, so no saved cost goes missing.
+function jcEligible(j, all) {
+  const st = String(j.propStatus || 'Draft').trim();
+  if (st === 'Void') return false;
+  if (!JOB_COSTS_EXCLUDED_STATUSES.includes(st)) return true;
+  return (((all || {})[j.id] || {}).costs || []).some(c => c.id);
+}
+
+function jcStats(j, all) {
+  all = all || jcLoadAll();
+  const costs = ((all[j.id] || {}).costs || []).filter(c => c.id);
+  let mat = 0, lab = 0, oth = 0;
+  costs.forEach(c => {
+    const a = Number(c.amount) || 0;
+    if (c.type === 'Material') mat += a; else if (c.type === 'Labor') lab += a; else oth += a;
+  });
+  const total   = mat + lab + oth;
+  const revenue = j.calc_final || j.finalPrice || 0;     // same source as the sidebar card
+  const gp      = revenue - total;
+  const gpPct   = revenue > 0 ? (gp / revenue) * 100 : null;
+  return { costs, mat, lab, oth, total, revenue, gp, gpPct, counted: mat > 0 && lab > 0 && revenue > 0 };
+}
+
+function jcVisibleJobs(all) {
+  all = all || jcLoadAll();
+  const q = (document.getElementById('jcSearch')?.value || '').trim().toLowerCase();
+  const allow = JC_FILTERS[_jcFilter];
+  const out = (jobs || []).filter(j => {
+    if (!j || !j.id || !jcEligible(j, all)) return false;
+    const st = String(j.propStatus || '').trim();
+    if (allow && !allow.includes(st)) return false;
+    if (q) {
+      const hay = [j.id, j.custName, j.jobAddr, j.jobCity, j.fenceType].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  out.sort((a, b) => {
+    const na = parseInt(a.id, 10) || 0, nb = parseInt(b.id, 10) || 0;
+    if (na !== nb) return nb - na;
+    return String(a.id).localeCompare(String(b.id));
+  });
+  return out;
+}
+
+// The navy margin card, built the same way as the Estimator sidebar card
+function jcBanner(revenue, total, mat, lab, oth, note) {
+  const gp    = revenue - total;
+  const gpPct = revenue > 0 ? (gp / revenue) * 100 : null;
+  const gpColor  = gp >= 0 ? '#4ADE80' : '#F87171';
+  const pctColor = gpPct === null ? 'rgba(255,255,255,.6)' :
+                   gpPct >= 30 ? '#4ADE80' : gpPct >= 15 ? '#FCD34D' : '#F87171';
+  const lbl = 'font-size:9px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:.07em;text-transform:uppercase;margin-bottom:2px';
+  const val = 'font-size:16px;font-weight:800;font-family:var(--mono);';
+  return `<div style="background:linear-gradient(135deg,#1B2B4B 0%,#253659 100%);border-radius:var(--r);overflow:hidden;box-shadow:0 3px 10px rgba(27,43,75,.2)">
+    <div style="display:flex;flex-wrap:wrap">
+      <div style="flex:1;min-width:100px;padding:10px 14px;border-right:1px solid rgba(255,255,255,.1)">
+        <div style="${lbl}">Contract Price</div>
+        <div style="${val}color:#F26522">${revenue > 0 ? jcFmtR(revenue) : '—'}</div>
+      </div>
+      <div style="flex:1;min-width:100px;padding:10px 14px;border-right:1px solid rgba(255,255,255,.1)">
+        <div style="${lbl}">Total Costs</div>
+        <div style="${val}color:#FB923C">${jcFmtR(total)}</div>
+      </div>
+      <div style="flex:1;min-width:100px;padding:10px 14px;border-right:1px solid rgba(255,255,255,.1)">
+        <div style="${lbl}">Gross Profit</div>
+        <div style="${val}color:${gpColor}">${revenue > 0 ? (gp >= 0 ? '+' : '') + jcFmtR(gp) : '—'}</div>
+      </div>
+      <div style="flex:1;min-width:100px;padding:10px 14px">
+        <div style="${lbl}">Actual GM%</div>
+        <div style="${val}color:${pctColor}">${gpPct !== null ? gpPct.toFixed(1) + '%' : '—'}</div>
+      </div>
+    </div>
+    <div style="padding:6px 14px 8px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+      ${mat > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">🧱 Mat <strong style="color:#fff">${jcFmtR(mat)}</strong></span>` : ''}
+      ${lab > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">👷 Labor <strong style="color:#fff">${jcFmtR(lab)}</strong></span>` : ''}
+      ${oth > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">📦 Other <strong style="color:#fff">${jcFmtR(oth)}</strong></span>` : ''}
+      ${note ? `<span style="font-size:11px;color:rgba(255,255,255,.5);margin-left:auto">${note}</span>` : ''}
+    </div>
+  </div>`;
+}
+
+function jcChipHtml(id) {
+  if ((_jcPending[id] || 0) > 0) return '<span style="font-size:10px;font-weight:700;color:var(--orange)">⟳ syncing…</span>';
+  if (_jcFail[id])               return '<span style="font-size:10px;font-weight:700;color:var(--red)">⚠ not synced</span>';
+  return '';
+}
+function jcRenderChip(id) {
+  const k = _jcKeys.indexOf(id);
+  const el = k >= 0 ? document.getElementById('jcSync-' + k) : null;
+  if (el) el.innerHTML = jcChipHtml(id);
+}
+
+function jcRowInner(j, k, all) {
+  const s    = jcStats(j, all);
+  const open = _jcOpen.has(j.id);
+  const st   = String(j.propStatus || '').trim();
+  const scol = (typeof SCOLS !== 'undefined' && SCOLS[st]) || 'var(--text3)';
+
+  let tag = '';
+  if (!s.costs.length) tag = 'no costs yet';
+  else {
+    const m = [];
+    if (!(s.mat > 0))     m.push('needs material');
+    if (!(s.lab > 0))     m.push('needs labor');
+    if (!(s.revenue > 0)) m.push('no price');
+    tag = m.join(', ');
+  }
+
+  const gpColor  = s.gp >= 0 ? '#16A34A' : '#DC2626';
+  const pctColor = s.gpPct === null ? 'var(--text3)' : s.gpPct >= 30 ? '#16A34A' : s.gpPct >= 15 ? '#CA8A04' : '#DC2626';
+  const stat = (label, v, color) => `<div style="min-width:66px"><div style="font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.06em;text-transform:uppercase">${label}</div><div style="font-size:13px;font-weight:800;font-family:var(--mono);color:${color || 'var(--text)'}">${v}</div></div>`;
+
+  const header = `<div onclick="jcToggle(${k})" style="display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:10px 14px;cursor:pointer">
+    <div style="min-width:210px;flex:1">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-size:12px;font-weight:800;color:var(--orange);font-family:var(--mono)">${escHtml(j.id)}</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text)">${escHtml(j.custName || '')}</span>
+        <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid ${scol};color:${scol}">${escHtml(st)}</span>
+        <span id="jcSync-${k}">${jcChipHtml(j.id)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px">${escHtml((j.jobAddr || '').split(',')[0])}${tag ? ` · <span style="color:var(--orange);font-weight:700">${tag}</span>` : ''}</div>
+    </div>
+    ${stat('Price', s.revenue > 0 ? jcFmtR(s.revenue) : '—', '#F26522')}
+    ${stat('Costs', jcFmtR(s.total), '#EA580C')}
+    ${stat('Profit', s.revenue > 0 ? (s.gp >= 0 ? '+' : '') + jcFmtR(s.gp) : '—', gpColor)}
+    ${stat('GM%', s.gpPct !== null ? s.gpPct.toFixed(1) + '%' : '—', pctColor)}
+    ${stat('Mat', jcFmtR(s.mat))}
+    ${stat('Labor', jcFmtR(s.lab))}
+    <button class="btn btn-sm" onclick="event.stopPropagation();jcOpenAdd(${k})">+ Add</button>
+    <span style="color:var(--text3);font-size:12px;width:12px">${open ? '▾' : '▸'}</span>
+  </div>`;
+  if (!open) return header;
+
+  // ── Open row: the card, the entries, and the entry line ──
+  const catIcon = { Material: '🧱', Labor: '👷', Other: '📦' };
+  const catOf = c => ['Material', 'Labor', 'Other'].includes(c.type) ? c.type : 'Other';
+  const ordered = ['Material', 'Labor', 'Other'].flatMap(cat =>
+    s.costs.filter(c => catOf(c) === cat).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))));
+
+  const entryRows = ordered.map(c => {
+    const cat  = catOf(c);
+    const date = c.date ? new Date(c.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }) : '—';
+    const label = [c.vendor, c.desc].filter(Boolean).join(' — ') || '—';
+    const cid = jcAttr(c.id);
+    return `<div data-entry="1" style="padding:7px 4px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span style="width:92px;font-size:11px;font-weight:700;color:var(--text2)">${catIcon[cat]} ${cat}</span>
+      <span style="width:74px;font-size:11px;font-family:var(--mono);color:var(--text3)">${date}</span>
+      <span style="flex:1;min-width:140px;font-size:12px;color:var(--text3);overflow-wrap:anywhere">${escHtml(label)}</span>
+      <span style="font-size:13px;font-weight:700;font-family:var(--mono);color:var(--text)">${jcFmt(c.amount || 0)}</span>
+      <span style="display:flex;gap:2px">
+        <button data-cid="${cid}" onclick="jcEdit(${k},this.dataset.cid)" title="Edit" style="background:none;border:none;cursor:pointer;font-size:13px;padding:3px 6px">✏️</button>
+        <button onclick="jcDelAsk(this)" title="Delete" style="background:none;border:none;cursor:pointer;font-size:13px;padding:3px 6px">🗑</button>
+      </span>
+      <div class="jc-del" style="display:none;width:100%;align-items:center;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px dashed var(--border)">
+        <span style="font-size:11px;color:var(--red);font-weight:700;margin-right:auto">Delete this expense?</span>
+        <button data-cid="${cid}" onclick="jcDelYes(${k},this.dataset.cid)" style="font-size:11px;padding:3px 9px;background:var(--red);color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:700">Yes, delete</button>
+        <button onclick="jcDelNo(this)" style="font-size:11px;padding:3px 9px;background:var(--surface2);color:var(--text2);border:1px solid var(--border);border-radius:4px;cursor:pointer">Cancel</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const sk  = _jcSticky[j.id] || { type: 'Material', vendor: '', date: localYmd() };
+  const inp = 'padding:7px 9px;font-size:13px;border:1.5px solid var(--border2);border-radius:var(--r);background:var(--surface);color:var(--text);font-family:var(--sans)';
+  const ek  = `onkeydown="if(event.key==='Enter'){event.preventDefault();jcAdd(${k})}"`;
+  const opt = t => `<option value="${t}"${sk.type === t ? ' selected' : ''}>${catIcon[t]} ${t}</option>`;
+  const entryLine = `<div style="margin-top:12px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r)">
+    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin-bottom:6px">Add expense (Enter to save)</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <select id="jcCat-${k}" style="${inp}">${opt('Material')}${opt('Labor')}${opt('Other')}</select>
+      <input id="jcVen-${k}" type="text" placeholder="Supplier" value="${jcAttr(sk.vendor)}" ${ek} style="${inp};width:150px">
+      <input id="jcDesc-${k}" type="text" placeholder="Description" ${ek} style="${inp};flex:1;min-width:160px">
+      <input id="jcDate-${k}" type="date" value="${jcAttr(sk.date)}" ${ek} style="${inp}">
+      <input id="jcAmt-${k}" type="text" inputmode="decimal" placeholder="$ 0.00" ${ek} style="${inp};width:110px;font-weight:700;font-family:var(--mono)">
+      <button class="btn btn-a" onclick="jcAdd(${k})">Add</button>
+    </div>
+    <div id="jcErr-${k}" style="font-size:12px;color:var(--red);margin-top:6px;min-height:14px"></div>
+  </div>`;
+
+  return header + `<div style="padding:0 14px 14px;border-top:1px solid var(--border)">
+    <div style="margin-top:12px">${s.costs.length ? jcBanner(s.revenue, s.total, s.mat, s.lab, s.oth, '') : '<div style="font-size:12px;color:var(--text3)">No expenses recorded yet.</div>'}</div>
+    ${s.costs.length ? `<div style="margin-top:10px">${entryRows}</div>` : ''}
+    ${entryLine}
+  </div>`;
+}
+
+function jcRenderAgg(vis, all) {
+  const el = document.getElementById('jcAgg');
+  if (!el) return;
+  all = all || jcLoadAll();
+  vis = vis || jcVisibleJobs(all);
+  let rev = 0, tot = 0, mat = 0, lab = 0, oth = 0, n = 0;
+  vis.forEach(j => {
+    const s = jcStats(j, all);
+    if (!s.counted) return;
+    n++; rev += s.revenue; tot += s.total; mat += s.mat; lab += s.lab; oth += s.oth;
+  });
+  el.innerHTML = jcBanner(rev, tot, mat, lab, oth,
+    `${n} of ${vis.length} job${vis.length === 1 ? '' : 's'} counted (needs material, labor and a price)`);
+  const c = document.getElementById('jcCount');
+  if (c) c.textContent = vis.length + ' job' + (vis.length === 1 ? '' : 's');
+}
+
+function jcRenderAll() {
+  const list = document.getElementById('jcList');
+  if (!list) return;
+  const all = jcLoadAll();
+  const vis = jcVisibleJobs(all);
+  _jcKeys = vis.map(j => j.id);
+  list.innerHTML = vis.length
+    ? vis.map((j, k) => `<div id="jcRow-${k}" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden">${jcRowInner(j, k, all)}</div>`).join('')
+    : '<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--r)">No jobs match. Costs can be entered once an estimate is Accepted or later, and any estimate that already has costs is always listed.</div>';
+  jcRenderAgg(vis, all);
+}
+
+function jcRenderRow(id, focus) {
+  const k = _jcKeys.indexOf(id);
+  if (k < 0) return;
+  const j = jobs.find(x => x.id === id);
+  const el = document.getElementById('jcRow-' + k);
+  if (!j || !el) return;
+  el.innerHTML = jcRowInner(j, k);
+  if (focus) {
+    const f = document.getElementById((focus === 'amt' ? 'jcAmt-' : 'jcVen-') + k);
+    if (f) { f.focus(); if (focus === 'ven' && f.select) f.select(); }
+  }
+}
+
+function jcToggle(k) {
+  const id = _jcKeys[k];
+  if (id == null) return;
+  const wasOpen = _jcOpen.has(id);
+  if (wasOpen) _jcOpen.delete(id); else _jcOpen.add(id);
+  jcRenderRow(id, wasOpen ? null : 'ven');
+}
+
+function jcOpenAdd(k) {
+  const id = _jcKeys[k];
+  if (id == null) return;
+  _jcOpen.add(id);
+  jcRenderRow(id, 'ven');
+}
+
+function jcTrackSave(id, p) {
+  _jcPending[id] = (_jcPending[id] || 0) + 1;
+  Promise.resolve(p)
+    .then(ok => { if (ok === false) _jcFail[id] = true; })
+    .catch(() => { _jcFail[id] = true; })
+    .then(() => { _jcPending[id] = Math.max(0, (_jcPending[id] || 1) - 1); jcRenderChip(id); });
+}
+
+function jcAdd(k) {
+  const id = _jcKeys[k];
+  if (id == null) return;
+  const g      = n => document.getElementById(n + '-' + k);
+  const err    = g('jcErr');
+  const type   = g('jcCat').value;
+  const vendor = g('jcVen').value.trim();
+  const desc   = g('jcDesc').value.trim();
+  const date   = g('jcDate').value.trim();
+  const amtRaw = g('jcAmt').value.replace(/[^0-9.]/g, '');
+  const amount = parseFloat(amtRaw);
+  err.textContent = '';
+  if (!date) { err.textContent = 'Please enter a date.'; return; }
+  if (!amtRaw || isNaN(amount) || amount <= 0) { err.textContent = 'Please enter an amount greater than $0.'; g('jcAmt').focus(); return; }
+
+  _jcSticky[id] = { type, vendor, date };
+  const data = getEstCostData(id);
+  data.costs.push({
+    id: 'cost_' + Date.now(), type, vendor, desc, date, amount,
+    estimateId: id, createdAt: new Date().toISOString()
+  });
+  jcTrackSave(id, saveEstCostData(id, data));
+  jcRenderRow(id, 'amt');
+  jcRenderAgg();
+  updateJobCostsPanel(val('propStatus'));   // keep the Estimator sidebar in step
+  showToast('✓ Expense added');
+}
+
+function jcEdit(k, cid) {
+  const id = _jcKeys[k];
+  if (id == null || !cid) return;
+  openAddCostModal(id, cid);   // the existing form; jcAfterChange() refreshes this page when it saves
+}
+
+function jcDelAsk(btn) {
+  const row = btn.closest('[data-entry]');
+  const box = row && row.querySelector('.jc-del');
+  if (box) box.style.display = 'flex';
+}
+function jcDelNo(btn) {
+  const box = btn.closest('.jc-del');
+  if (box) box.style.display = 'none';
+}
+function jcDelYes(k, cid) {
+  const id = _jcKeys[k];
+  if (id == null || !cid) return;
+  const data = getEstCostData(id);
+  data.costs = data.costs.filter(c => c.id !== cid);
+  saveEstCostData(id, data);
+  if (settings.scriptUrl) {
+    jcTrackSave(id, cloudCall({ action: 'deleteJobCost', data: { costId: cid } })
+      .then(() => true)
+      .catch(e => {
+        console.warn('Cost delete sync failed:', cid, e);
+        showToast('⚠ Deleted locally but did not sync to the cloud — check connection', 4500);
+        return false;
+      }));
+  }
+  jcRenderRow(id);
+  jcRenderAgg();
+  updateJobCostsPanel(val('propStatus'));
+  showToast('🗑 Expense deleted');
+}
+
+// Called by the old add/edit form and delete after they save, so an open Job Costs page stays current
+function jcAfterChange(id) {
+  const sc = document.getElementById('s-costs');
+  if (!sc || !sc.classList.contains('active')) return;
+  jcRenderRow(id);
+  jcRenderAgg();
+}
+
+// Re-draw after a cloud load, unless a field on this page is being typed in
+function jcSafeRerender() {
+  const sc = document.getElementById('s-costs');
+  if (!sc || !sc.classList.contains('active')) return;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && ae.closest && ae.closest('#jcList')) { jcRenderAgg(); return; }
+  jcRenderAll();
+}
+function jcAfterCloud() { jcSafeRerender(); }   // called when job costs finish syncing from the sheet
+
+function jcSetFilter(v) {
+  if (!Object.prototype.hasOwnProperty.call(JC_FILTERS, v)) v = 'active';
+  _jcFilter = v;
+  try { localStorage.setItem('fp_jcFilter', v); } catch (e) {}
+  jcRenderAll();
+}
+
+function jcRefresh() {
+  if (!settings.scriptUrl) { jcRenderAll(); return; }
+  showToast('Refreshing…');
+  loadCloud().then(jcSafeRerender).catch(() => {});
+}
+
+function jcOnShow() {
+  const sel = document.getElementById('jcFilter');
+  if (sel) sel.value = _jcFilter;
+  jcRenderAll();   // show what this device already holds first
+  if (!settings.scriptUrl) return;
+  const lastLoad = parseInt(localStorage.getItem('fp_lastCloudLoad') || '0');
+  const stale = (Date.now() - lastLoad) > 120000;
+  if (!jobs.length || stale) {
+    loadCloud().then(jcSafeRerender).catch(() => {});   // also refreshes job costs when it finishes
+  } else if ((Date.now() - _jcLastCostLoad) > 120000) {
+    _jcLastCostLoad = Date.now();
+    loadCloudJobCosts();                                 // jcAfterCloud() redraws when it lands
+  }
 }
 
 // ── Render costs section for one estimate ───────
