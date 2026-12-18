@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.65.3</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.66.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -3252,6 +3252,18 @@ function applyTheme(raw) {
           <label>SIGNATURE</label>
           <textarea id="etmpl_signature" rows="3" style="font-size:12px;line-height:1.6;resize:vertical" placeholder="Thank you,&#10;{{company}}&#10;{{phone}}"></textarea>
         </div>
+        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+          <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Estimate appointment invite</div>
+          <div style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.6">Sent as a Google Calendar invite when you book an estimate visit with "Email calendar invite" ticked. Tokens: <code style="color:var(--orange)">{{firstName}}</code> <code style="color:var(--orange)">{{fullName}}</code> <code style="color:var(--orange)">{{street}}</code> (street number and road of the visit) <code style="color:var(--orange)">{{company}}</code> <code style="color:var(--orange)">{{phone}}</code>. The date, time and address come from the invite itself.</div>
+          <div class="f" style="margin-bottom:10px">
+            <label>INVITE SUBJECT</label>
+            <input id="etmpl_appt_subject" placeholder="Estimate Appointment {{street}}" style="font-size:12px">
+          </div>
+          <div class="f" style="margin-bottom:10px">
+            <label>INVITE MESSAGE</label>
+            <textarea id="etmpl_appt_body" rows="8" style="font-size:12px;line-height:1.6;resize:vertical" placeholder="Hi {{firstName}}, ..."></textarea>
+          </div>
+        </div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
           <button class="btn btn-a btn-sm" onclick="saveEmailTemplates()">💾 Save Email Templates</button>
           <button class="btn btn-sm" onclick="resetEmailTemplates()">↺ Reset</button>
@@ -4359,11 +4371,24 @@ function applyTheme(raw) {
       </div>
       <div class="f" id="estsched_addr_wrap">
         <label>ADDRESS</label>
-        <select id="estsched_addr"></select>
+        <select id="estsched_addr" onchange="apptInvAddr()"></select>
       </div>
       <div class="f">
         <label>NOTES (optional)</label>
         <input id="estsched_notes" placeholder="What they want quoted, access details...">
+      </div>
+      <div class="f" id="estsched_inv_wrap" style="border:1px solid var(--border);border-radius:var(--r);padding:8px 10px;background:var(--surface2)">
+        <label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">
+          <input type="checkbox" id="estsched_inv" style="width:auto;margin:0" onchange="apptInvToggle()">
+          <span id="estsched_inv_label">Email calendar invite to client</span>
+        </label>
+        <div id="estsched_inv_note" style="font-size:11px;color:var(--text3);margin:3px 0 0 24px"></div>
+        <div id="estsched_inv_edit" style="display:none;margin:8px 0 0 24px">
+          <label style="font-size:10px">SUBJECT</label>
+          <input id="estsched_inv_subj" style="font-size:12px;margin-bottom:6px" oninput="_ap.subjTouched=true">
+          <label style="font-size:10px">MESSAGE (edit for this visit only; change the template in Setup)</label>
+          <textarea id="estsched_inv_body" rows="7" style="font-size:12px;line-height:1.5;resize:vertical"></textarea>
+        </div>
       </div>
       <div id="estsched_err" style="font-size:12px;color:var(--red)"></div>
     </div>
@@ -10302,7 +10327,10 @@ const EMAIL_TEMPLATE_DEFAULTS = {
   email_subject:  `Estimate for Work`,   // v3.31.5 - was 'Your Fence Estimate — {{company}}'
   email_greeting: `Hi {{firstName}},\n\nThank you for the opportunity to earn your business. Please find your estimate details below.`,
   email_closing:  `This link is secure and will expire in 30 days. Once you accept, we will be in touch to collect the deposit and get you scheduled.\n\nPlease don't hesitate to call or text with any questions.`,
-  email_signature:`Thank you,\n{{company}}\n{{phone}}`
+  email_signature:`Thank you,\n{{company}}\n{{phone}}`,
+  // v3.66.0 - the calendar invite sent to a client when an estimate visit is booked
+  appt_subject:   `Estimate Appointment {{street}}`,
+  appt_body:      `Hi {{firstName}},\n\nThis confirms our estimate appointment for your project. If you have any questions or need to reschedule, please let us know right away.\n\nLook forward to seeing you.\n\n{{company}}\n{{phone}}`
 };
 
 function getEmailTemplates() {
@@ -10322,7 +10350,9 @@ function saveEmailTemplates() {
     email_subject:   g('etmpl_subject'),
     email_greeting:  g('etmpl_greeting'),
     email_closing:   g('etmpl_closing'),
-    email_signature: g('etmpl_signature')
+    email_signature: g('etmpl_signature'),
+    appt_subject:    g('etmpl_appt_subject'),
+    appt_body:       g('etmpl_appt_body')
   };
   localStorage.setItem('fp_email_templates', JSON.stringify(t));
   if (settings.scriptUrl) cloudCall({ action:'saveSettings', data:{ ...settings, emailTemplates: JSON.stringify(t) } }).catch(()=>{});
@@ -10336,6 +10366,8 @@ function loadEmailTemplateFields() {
   set('etmpl_greeting',  emailTmplVal('email_greeting'));
   set('etmpl_closing',   emailTmplVal('email_closing'));
   set('etmpl_signature', emailTmplVal('email_signature'));
+  set('etmpl_appt_subject', emailTmplVal('appt_subject'));
+  set('etmpl_appt_body',    emailTmplVal('appt_body'));
 }
 function resetEmailTemplates() {
   if (!confirm('Reset email templates to defaults?')) return;
@@ -10425,6 +10457,7 @@ function resolveTokens(str, data) {
     .replace(/\{\{cashPrice\}\}/g,    data.cashPrice || '')
     .replace(/\{\{proposalLink\}\}/g, data.proposalLink || '')
     .replace(/\{\{company\}\}/g,      data.company      || '')
+    .replace(/\{\{street\}\}/g,       data.street       || '')
     .replace(/\{\{phone\}\}/g,        data.phone        || '');
 }
 
@@ -13877,6 +13910,53 @@ function apptFillForm(a) {
   document.getElementById('estsched_new_btn').style.display = a ? '' : 'none';
   document.getElementById('estsched_save_btn').textContent = a ? 'Save Changes' : 'Book & Add to Calendar';
   document.getElementById('estsched_err').textContent = '';
+  apptInvSetup(c, !a);
+}
+
+// v3.66.0 - optional Google Calendar invite to the client. The subject and message come from
+// Setup > Templates > Email (Estimate appointment invite) and can be edited for one visit here.
+function apptFirstName(name) {
+  let n = String(name || '').trim();
+  if (n.includes(',')) n = n.split(',')[1].trim() || n;
+  return n.split(/\s+/)[0] || '';
+}
+function apptInviteText(c, addr) {
+  const co = fpResolveEmailCompany();
+  const tk = { firstName: apptFirstName(c.name), fullName: c.name || '', street: String((addr && addr.addr1) || '').trim(), company: co.name || '', phone: co.phone || '' };
+  return {
+    subject: resolveTokens(String(emailTmplVal('appt_subject')), tk).replace(/\s+/g, ' ').trim() || 'Estimate Appointment',
+    body:    resolveTokens(String(emailTmplVal('appt_body')), tk).trim()
+  };
+}
+function apptInvEmail(c) { return String(c.email || '').split(/[;,\s]+/)[0] || ''; }
+function apptInvSetup(c, isNew) {
+  const cb = document.getElementById('estsched_inv'), note = document.getElementById('estsched_inv_note');
+  if (!cb) return;
+  const email = apptInvEmail(c);
+  const blocked = /^(yes|true|1)$/i.test(String(c.doNotEmail || '').trim());
+  const ok = !!email && !blocked && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+  const t = apptInviteText(c, (_ap.opts || [])[Number(document.getElementById('estsched_addr').value) || 0]);
+  _ap.subjTouched = false;
+  document.getElementById('estsched_inv_subj').value = t.subject;
+  document.getElementById('estsched_inv_body').value = t.body;
+  cb.disabled = !ok;
+  cb.checked = ok && isNew;
+  note.textContent = blocked ? 'This contact is marked Do Not Email.'
+    : !email ? 'No email on this contact. Add one to send an invite.'
+    : !ok ? 'The email on this contact (' + email + ') does not look right.'
+    : isNew ? 'Goes to ' + email + '. Google also sends them updates if you reschedule or cancel.'
+    : 'Tick to send the invite to ' + email + '. If they were already invited, changes reach them automatically.';
+  apptInvToggle();
+}
+// The subject follows the address picked above, until it is edited by hand.
+function apptInvAddr() {
+  const c = contacts.find(x => x.uid === _ap.uid), subj = document.getElementById('estsched_inv_subj');
+  if (!c || !subj || _ap.subjTouched) return;
+  subj.value = apptInviteText(c, (_ap.opts || [])[Number(document.getElementById('estsched_addr').value) || 0]).subject;
+}
+function apptInvToggle() {
+  const cb = document.getElementById('estsched_inv'), box = document.getElementById('estsched_inv_edit');
+  if (box) box.style.display = cb && cb.checked ? '' : 'none';
 }
 
 function apptNewId() {
@@ -13955,6 +14035,12 @@ async function confirmScheduleEstimate() {
     addr1: o.addr1, addr2: o.addr2, city: o.city, state: o.state, zip: o.zip, label: o.label,
     allowOverlap: false
   };
+  const invCb = document.getElementById('estsched_inv');
+  if (invCb && invCb.checked && !invCb.disabled) {   // v3.66.0
+    data.inviteClient  = true;
+    data.inviteSubject = document.getElementById('estsched_inv_subj').value.trim();
+    data.inviteBody    = document.getElementById('estsched_inv_body').value.trim();
+  }
   apptSetBusy(true);
   try {
     let res = await cloudCall({ action: 'saveAppointment', data });
@@ -13970,7 +14056,7 @@ async function confirmScheduleEstimate() {
     appts = appts.filter(a => a.apptId !== res.appointment.apptId).concat([res.appointment]);
     if (seq === _ap.seq) { apptSetBusy(false); closeM('mScheduleEstimate'); }
     apptsChanged();
-    showToast((isEdit ? '✓ Appointment updated: ' : '✓ Appointment booked: ') + c.name + ' · ' + apptDateText(data.dateTime, true), 4000);
+    showToast((isEdit ? '✓ Appointment updated: ' : '✓ Appointment booked: ') + c.name + ' · ' + apptDateText(data.dateTime, true) + (res.invited ? ' · invite sent to ' + res.invited : ''), 5000);
   } catch (e) {
     console.warn('saveAppointment failed:', e);
     if (seq !== _ap.seq || document.getElementById('mScheduleEstimate').classList.contains('hidden')) { if (seq === _ap.seq) apptSetBusy(false); alert('The appointment for ' + c.name + ' was NOT confirmed: ' + (e && e.message ? e.message : e)); return; }
