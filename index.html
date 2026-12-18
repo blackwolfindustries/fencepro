@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.66.0</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.66.1</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -4379,7 +4379,7 @@ function applyTheme(raw) {
       </div>
       <div class="f" id="estsched_inv_wrap" style="border:1px solid var(--border);border-radius:var(--r);padding:8px 10px;background:var(--surface2)">
         <label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:12px;font-weight:700;color:var(--navy);cursor:pointer">
-          <input type="checkbox" id="estsched_inv" style="width:auto;margin:0" onchange="apptInvToggle()">
+          <input type="checkbox" id="estsched_inv" style="width:18px;height:18px;min-width:18px;margin:0;-webkit-appearance:checkbox;appearance:auto;accent-color:#F26522;cursor:pointer" onchange="apptInvToggle()">
           <span id="estsched_inv_label">Email calendar invite to client</span>
         </label>
         <div id="estsched_inv_note" style="font-size:11px;color:var(--text3);margin:3px 0 0 24px"></div>
@@ -14057,6 +14057,7 @@ async function confirmScheduleEstimate() {
     if (seq === _ap.seq) { apptSetBusy(false); closeM('mScheduleEstimate'); }
     apptsChanged();
     showToast((isEdit ? '✓ Appointment updated: ' : '✓ Appointment booked: ') + c.name + ' · ' + apptDateText(data.dateTime, true) + (res.invited ? ' · invite sent to ' + res.invited : ''), 5000);
+    if (res.warning) setTimeout(() => alert('Appointment saved, but: ' + res.warning), 200);   // v3.66.1
   } catch (e) {
     console.warn('saveAppointment failed:', e);
     if (seq !== _ap.seq || document.getElementById('mScheduleEstimate').classList.contains('hidden')) { if (seq === _ap.seq) apptSetBusy(false); alert('The appointment for ' + c.name + ' was NOT confirmed: ' + (e && e.message ? e.message : e)); return; }
@@ -14087,6 +14088,7 @@ async function apptCancel(apptId) {
     }
     apptsChanged();
     showToast('Appointment cancelled');
+    if (res.warning) setTimeout(() => alert('Appointment cancelled, but: ' + res.warning), 200);   // v3.66.1
   } catch (e) {
     if (seq !== _ap.seq || document.getElementById('mScheduleEstimate').classList.contains('hidden')) { if (seq === _ap.seq) apptSetBusy(false); alert('The cancel was NOT confirmed: ' + (e && e.message ? e.message : e)); return; }
     apptSetBusy(false);
