@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.65.1</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.65.3</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -2401,7 +2401,7 @@ function applyTheme(raw) {
 
 <!-- ══ PARTS DB ═══════════════════════════════════════════ -->
 <!-- ══ INVOICES SCREEN ══════════════════════════════════════ -->
-<!-- ══ JOB COSTS SCREEN (v3.65.1) ══════════════════════════════
+<!-- ══ JOB COSTS SCREEN (v3.65.3) ══════════════════════════════
      One list of every estimate that can take costs, with the same
      margin card as the Estimator sidebar and aggregate totals on top. -->
 <div id="s-costs" class="screen">
@@ -2415,7 +2415,6 @@ function applyTheme(raw) {
         <option value="all">All jobs</option>
         <option value="active">Active (Accepted to Invoiced)</option>
         <option value="paid">Paid in Full</option>
-        <option value="other">Lost / On Hold</option>
       </select>
       <span id="jcCount" style="font-size:12px;color:var(--text3)"></span>
     </div>
@@ -7099,7 +7098,7 @@ function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('s-' + id).classList.add('active');
-  const map = {est:0,board:1,jobs:2,summary:3,costs:4,invoices:5,calendar:6,parts:7,vparts:8,analytics:9,setup:10};   // v3.65.1 - Job Costs tab added after Job Summary
+  const map = {est:0,board:1,jobs:2,summary:3,costs:4,invoices:5,calendar:6,parts:7,vparts:8,analytics:9,setup:10};   // v3.65.3 - Job Costs tab added after Job Summary
   document.querySelectorAll('.nav-tab')[map[id]].classList.add('active');
   try { document.querySelectorAll('.nav-tab')[map[id]].scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) {}   // v3.41.4 - keep the active tab visible when the tab row scrolls
   // Sync active state on mobile drawer buttons
@@ -7111,7 +7110,7 @@ function show(id) {
   }
   if (id === 'jobs')      { updateSortIcons(); renderCRM(); loadAppts(); }
   if (id === 'vparts')    { vpOnShow(); }   // v3.32.0
-  if (id === 'costs')     { jcOnShow(); }   // v3.65.1
+  if (id === 'costs')     { jcOnShow(); }   // v3.65.3
   if (id === 'summary')   {
     // Restore search input to last searched job
     if (_lastSummaryPrefix) {
@@ -7453,6 +7452,7 @@ function removeLocalEstimate(job) {
     if (sib >= 0) loadJobLocal(sib); else newEst();
   }
   renderBoard(); renderEstList(); renderJobsList();
+  if (typeof jcAfterCloud === 'function') jcAfterCloud();   // v3.65.3 - redraw the Job Costs page if it is open
   showToast((job.id || 'Estimate') + ' deleted');
 }
 
@@ -7782,7 +7782,7 @@ async function loadCloudJobCosts() {
     localStorage.setItem('fp_jobCosts', JSON.stringify(legacyMerged));
 
     console.log('Job costs synced from Sheets:', data.costs.length, 'entries across', Object.keys(cloudByEst).length, 'estimates');
-    if (typeof jcAfterCloud === 'function') jcAfterCloud();   // v3.65.1 - redraw the Job Costs page if it is open
+    if (typeof jcAfterCloud === 'function') jcAfterCloud();   // v3.65.3 - redraw the Job Costs page if it is open
   } catch(e) {
     console.log('Cloud job costs sync failed (non-fatal):', e.message);
   }
@@ -15512,7 +15512,7 @@ function saveEstCostData(estimateId, data) {
   all[estimateId] = data;
   localStorage.setItem('fp_jobCosts2', JSON.stringify(all));
 
-  // Cloud sync — fire-and-forget (v3.65.1: also returns a promise, true when every save landed; callers may ignore it)
+  // Cloud sync — fire-and-forget (v3.65.3: also returns a promise, true when every save landed; callers may ignore it)
   const syncs = [];
   if (settings.scriptUrl) {
     const prevMap = {};
@@ -15641,7 +15641,7 @@ function saveJobCostEntry() {
   saveEstCostData(_costEstimateId, data);
   closeM('mAddCost');
   updateJobCostsPanel(val('propStatus'));
-  jcAfterChange(_costEstimateId);   // v3.65.1 - keep an open Job Costs page current
+  jcAfterChange(_costEstimateId);   // v3.65.3 - keep an open Job Costs page current
   showToast(_costEditId ? '✓ Expense updated' : '✓ Expense added');
 }
 
@@ -15667,7 +15667,7 @@ function confirmDeleteEstCost(estimateId, costId) {
       });
   }
   updateJobCostsPanel(val('propStatus'));
-  jcAfterChange(estimateId);   // v3.65.1
+  jcAfterChange(estimateId);   // v3.65.3
   showToast('🗑 Expense deleted');
 }
 
@@ -15678,7 +15678,7 @@ function cancelDeleteEstCost(costId) {
 
 
 // ════════════════════════════════════════════════
-// JOB COSTS PAGE (v3.65.1)
+// JOB COSTS PAGE (v3.65.3)
 // One list of every estimate that can take costs. Entries go through
 // getEstCostData / saveEstCostData, the same routines the Estimator sidebar
 // uses, so storage and cloud sync are unchanged. Contract Price is taken the
@@ -15688,9 +15688,10 @@ function cancelDeleteEstCost(costId) {
 const JC_FILTERS = {
   active: ['Accepted','Deposit Received','Scheduled','In Progress','Ready for Invoice','Invoiced'],
   paid:   ['Paid in Full'],
-  other:  ['Lost','On Hold'],
   all:    null
 };
+// Only these statuses are listed: Accepted and later. Lost, On Hold, Void and everything before Accepted stay off the page.
+const JC_LISTED = ['Accepted','Deposit Received','Scheduled','In Progress','Ready for Invoice','Invoiced','Paid in Full'];
 let _jcFilter = 'all';
 try {
   const _jcSaved = localStorage.getItem('fp_jcFilter');
@@ -15711,13 +15712,9 @@ function jcLoadAll() {
   try { return JSON.parse(localStorage.getItem('fp_jobCosts2') || '{}') || {}; } catch (e) { return {}; }
 }
 
-// Same statuses that may take costs on the Estimator tab (nothing before Accepted), minus Void.
-// An estimate that already has costs is always listed, whatever its status, so no saved cost goes missing.
+// Accepted and later only. Saved costs on any other job stay in the data; they show again if the job reaches Accepted.
 function jcEligible(j, all) {
-  const st = String(j.propStatus || 'Draft').trim();
-  if (st === 'Void') return false;
-  if (!JOB_COSTS_EXCLUDED_STATUSES.includes(st)) return true;
-  return (((all || {})[j.id] || {}).costs || []).some(c => c.id);
+  return JC_LISTED.includes(String(j.propStatus || 'Draft').trim());
 }
 
 function jcStats(j, all) {
@@ -15842,6 +15839,7 @@ function jcRowInner(j, k, all) {
     ${stat('Mat', jcFmtR(s.mat))}
     ${stat('Labor', jcFmtR(s.lab))}
     <button class="btn btn-sm" onclick="event.stopPropagation();jcOpenAdd(${k})">+ Add</button>
+    <button class="btn btn-sm" title="Delete this estimate" onclick="event.stopPropagation();jcRemove(${k})" style="padding:4px 7px">🗑</button>
     <span style="color:var(--text3);font-size:12px;width:12px">${open ? '▾' : '▸'}</span>
   </div>`;
   if (!open) return header;
@@ -15923,7 +15921,7 @@ function jcRenderAll() {
   _jcKeys = vis.map(j => j.id);
   list.innerHTML = vis.length
     ? vis.map((j, k) => `<div id="jcRow-${k}" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden">${jcRowInner(j, k, all)}</div>`).join('')
-    : '<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--r)">No jobs match. Costs can be entered once an estimate is Accepted or later, and any estimate that already has costs is always listed.</div>';
+    : '<div style="padding:24px;text-align:center;color:var(--text3);font-size:13px;background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--r)">No jobs match. This page lists estimates that are Accepted or later.</div>';
   jcRenderAgg(vis, all);
 }
 
@@ -16042,6 +16040,14 @@ function jcSafeRerender() {
   const ae = document.activeElement;
   if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && ae.closest && ae.closest('#jcList')) { jcRenderAgg(); return; }
   jcRenderAll();
+}
+// Remove an invalid job: opens the app's existing Delete screen. It lists everything tied to the
+// letter (costs, payments, invoice, calendar event) and asks you to type the letter to confirm.
+function jcRemove(k) {
+  const id = _jcKeys[k];
+  const j = (jobs || []).find(x => x && x.id === id);
+  if (!j) return;
+  confirmAndDelete(j, jobs.indexOf(j));
 }
 function jcAfterCloud() { jcSafeRerender(); }   // called when job costs finish syncing from the sheet
 
