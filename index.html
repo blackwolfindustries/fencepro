@@ -1444,7 +1444,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.66.1</span>
+    FencePro <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.67.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -1482,8 +1482,8 @@ function applyTheme(raw) {
     </div>
     <div class="franchise-wrap">
       <span>Franchise</span>
-      <label class="tog"><input type="checkbox" id="franchTog" checked onchange="onFranchChange()"><span class="tog-slider"></span></label>
-      <span id="franchLabel" style="color:var(--accent)">ON</span>
+      <label class="tog"><input type="checkbox" id="franchTog" onchange="onFranchChange()"><span class="tog-slider"></span></label>
+      <span id="franchLabel" style="color:var(--text3)">OFF</span>
     </div>
     <button class="btn btn-sm" onclick="openAddContact()">👤 + Contact</button>
     <button class="btn btn-sm" onclick="startNewEstimate()">+ New</button>
@@ -2084,7 +2084,7 @@ function applyTheme(raw) {
 
   <div class="pblock">
     <div class="prow"><span class="plabel">Target Markup</span><span class="pval" id="s_mu">40%</span></div>
-    <div class="prow" id="frow"><span class="plabel">Franchise Fee (8.5%)</span><span class="pval" id="s_ff">$0.00</span></div>
+    <div class="prow" id="frow" style="display:none"><span class="plabel">Franchise Fee (8.5%)</span><span class="pval" id="s_ff">$0.00</span></div>
     <div class="prow"><span class="plabel">Payment Surcharge</span><span class="pval" id="s_pf">—</span></div>
     <div class="prow"><span class="plabel">Effective Markup</span><span class="pval" id="s_emu">40%</span></div>
   </div>
@@ -9694,7 +9694,7 @@ function newEst() {
   strs.forEach(id => document.getElementById(id).value = '');
   document.getElementById('projDesc').value     = '';
   document.getElementById('deliveryOverride').checked = false;
-  document.getElementById('franchTog').checked = true;  // franchise always ON by default
+  document.getElementById('franchTog').checked = false;  // v3.67.0 - new estimates start with the franchise fee OFF; saved estimates keep what they were quoted with
   // v3.20.0 — every new estimate starts on BWI until actively switched,
   // per Didz's call (simplest, matches prior default behavior exactly).
   activeCompany = 'BWI';
@@ -16743,7 +16743,7 @@ function newEstimateLetter() {
     totalLF: 0, numGates: 0, markupPct: 40, propStatus: 'Draft',
     matCost: 0, laborCost: 0, demoLF: 0, demoRate: o.demoRate || 0, concBags: 0, cartFee: 0, addOns: 0, discount: 0,
     projDesc: '', lostReason: '', custChannel: o.custChannel || '', custCampaign: o.custCampaign || '', scopeNotes: '', internalNotes: '',
-    deliveryOverride: false, franchiseOn: true,
+    deliveryOverride: false, franchiseOn: false,
     contractPrice: 0, contractPriceType: '', depositType: '50pct', depositRequired: 0, depositPaid: 0,
     photos: [], photoUrls: [], docs: [], driveFolder: ''
   };
