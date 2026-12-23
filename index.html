@@ -1448,7 +1448,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.69.2</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.0</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -3035,6 +3035,18 @@ function applyTheme(raw) {
     <!-- Hidden shims — keep old IDs alive so existing functions don't break -->
     <div id="fenceTypeList" style="display:none"></div>
     <div id="crewList"      style="display:none"></div>
+
+    <!-- ── PROPOSAL ITEM BY MATERIAL (v3.70.0) ───────────────── -->
+    <div class="card" style="margin-top:12px;margin-bottom:12px">
+      <div class="card-title">🧾 Proposal Item by Material</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">The wording printed in the Item column of the proposal, chosen by the estimate's Material. Change the text, press Save, and new proposals use it. A material you add later gets "&lt;Material&gt; Install" until you edit it here.</div>
+      <div id="mim_rows"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn btn-a btn-sm" onclick="saveMaterialItemMap()">Save</button>
+        <button class="btn btn-sm" onclick="resetMaterialItemMap()">Reset to defaults</button>
+        <span id="mim_msg" style="font-size:11px;color:var(--text3)"></span>
+      </div>
+    </div>
 
     <!-- ── SUPPLIERS ───────────────────────────────────────── -->
     <div class="card" style="margin-top:12px;margin-bottom:12px">
@@ -5805,6 +5817,70 @@ function populateFenceTypes() {
   dl.innerHTML = fenceTypes.map(f => `<option value="${f.replace(/"/g,'&quot;')}">`).join('');
 }
 
+// v3.70.0 - PROPOSAL ITEM BY MATERIAL. Setup holds one line of wording per Material, and that wording is what
+// prints in the Item column of the proposal. A Material with no saved wording uses the default below, or
+// "<Material> Install" for a material added later in the Lists Manager. It syncs with the cloud settings.
+const DEFAULT_MATERIAL_ITEMS = {
+  'Vinyl': 'Vinyl Fence Install', 'Wood': 'Wood Fence Install', 'Chain Link': 'Chain Link Install',
+  'Aluminum': 'Aluminum Fence Install', 'Railing': 'Railing Install'
+};
+function materialItemMapLoad() {
+  try { const o = JSON.parse(localStorage.getItem('fp_materialItemMap') || '{}'); return (o && typeof o === 'object') ? o : {}; }
+  catch (e) { return {}; }
+}
+function materialItemFor(material) {
+  const m = String(material || '').trim();
+  if (!m) return '';
+  const low = m.toLowerCase().replace(/^chainlink$/, 'chain link');
+  const custom = materialItemMapLoad();
+  const ck = Object.keys(custom).find(k => k.toLowerCase() === low);
+  if (ck && String(custom[ck]).trim()) return String(custom[ck]).trim();
+  const dk = Object.keys(DEFAULT_MATERIAL_ITEMS).find(k => k.toLowerCase() === low);
+  if (dk) return DEFAULT_MATERIAL_ITEMS[dk];
+  if (lmLoad('materialCategories').some(x => String(x).toLowerCase() === low)) return m + ' Install';
+  return '';
+}
+function renderMaterialItemMap() {
+  const box = document.getElementById('mim_rows');
+  if (!box) return;
+  box.innerHTML = lmLoad('materialCategories').map(m =>
+    '<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">' +
+    '<div style="width:130px;font-size:12px;font-weight:600">' + escHtml(m) + '</div>' +
+    '<input data-mat="' + String(m).replace(/"/g, '&quot;') + '" value="' + escHtml(materialItemFor(m)).replace(/"/g, '&quot;') + '" style="flex:1;max-width:320px"></div>'
+  ).join('') || '<div style="font-size:12px;color:var(--text3)">No materials yet. Add some under Lists Manager, Material Categories.</div>';
+}
+function saveMaterialItemMap() {
+  const map = {};
+  document.querySelectorAll('#mim_rows input[data-mat]').forEach(inp => {
+    const v = inp.value.trim();
+    if (v) map[inp.getAttribute('data-mat')] = v;
+  });
+  try { localStorage.setItem('fp_materialItemMap', JSON.stringify(map)); } catch (e) {}
+  settings.materialItemMap = JSON.stringify(map);
+  try { localStorage.setItem('fp_settings', JSON.stringify(settings)); } catch (e) {}
+  if (settings.scriptUrl) cloudCall({ action: 'saveSettings', data: settings }).catch(function () {});
+  const msg = document.getElementById('mim_msg'); if (msg) msg.textContent = 'Saved. Proposals use this wording now.';
+}
+function resetMaterialItemMap() {
+  try { localStorage.removeItem('fp_materialItemMap'); } catch (e) {}
+  document.querySelectorAll('#mim_rows input[data-mat]').forEach(inp => { inp.value = ''; });
+  saveMaterialItemMap();
+  renderMaterialItemMap();
+  const msg = document.getElementById('mim_msg'); if (msg) msg.textContent = 'Back to the default wording.';
+}
+// Builds the proposal's Item dropdown from the table above, so it always matches Setup.
+function populateProposalItems(want) {
+  const sel = document.getElementById('prop_item');
+  if (!sel) return;
+  const names = [];
+  const add = n => { n = String(n || '').trim(); if (n && !names.some(x => x.toLowerCase() === n.toLowerCase())) names.push(n); };
+  lmLoad('materialCategories').forEach(m => add(materialItemFor(m)));
+  add('Combination Install');
+  add(want);
+  sel.innerHTML = names.map(n => '<option>' + escHtml(n) + '</option>').join('');
+  if (want) sel.value = String(want).trim();
+}
+
 function populateMaterialDropdown() {
   const sel = document.getElementById('material');
   if (!sel) return;
@@ -5914,7 +5990,7 @@ function lmSave(tab, items) {
   // After save — refresh any dropdowns that depend on this list
   if (tab === 'fenceTypes')        { populateFenceTypes(); }
   if (tab === 'crews')             { populateCrewDropdown(); }
-  if (tab === 'materialCategories'){ populateMaterialDropdown(); }
+  if (tab === 'materialCategories'){ populateMaterialDropdown(); renderMaterialItemMap(); }
 }
 
 function switchListTab(tab) {
@@ -7022,6 +7098,7 @@ document.addEventListener('DOMContentLoaded', () => {
           if (s.companyAddr)  settings.companyAddr  = s.companyAddr;
           if (s.theme)        { settings.theme = typeof s.theme === 'string' ? s.theme : JSON.stringify(s.theme); refreshThemeFromSettings(); } // v3.25.0
           if (typeof s.appLogo === 'string') settings.appLogo = s.appLogo;   // v3.69.0
+          if (s.materialItemMap) { try { const o = typeof s.materialItemMap === 'string' ? JSON.parse(s.materialItemMap) : s.materialItemMap; localStorage.setItem('fp_materialItemMap', JSON.stringify(o)); settings.materialItemMap = JSON.stringify(o); } catch (e) {} }   // v3.70.0
           if (s.templates)    { try { localStorage.setItem('fp_templates',       JSON.stringify(typeof s.templates === 'string' ? JSON.parse(s.templates) : s.templates)); } catch(e) {} }
           if (s.emailTemplates) { try { localStorage.setItem('fp_email_templates', JSON.stringify(typeof s.emailTemplates === 'string' ? JSON.parse(s.emailTemplates) : s.emailTemplates)); } catch(e) {} }
           localStorage.setItem('fp_settings', JSON.stringify(settings));
@@ -9969,14 +10046,10 @@ function propagateCompanyToSiblings(co) {
 
 // v3.69.2 - which Item line the proposal shows. It used to come only from keywords in the Fence Type
 // text, so "Split Rail" matched "rail" and a wood fence showed Railing Install. The Material field
-// (required, one of a fixed list) now decides first. The text search is only the fallback.
+// (required, one of a fixed list) now decides first, through the Setup table. The text search is only the fallback.
 function proposalItemFor(material, fenceType) {
-  const byMaterial = {
-    'vinyl': 'Vinyl Fence Install', 'wood': 'Wood Fence Install', 'chain link': 'Chain Link Install',
-    'chainlink': 'Chain Link Install', 'aluminum': 'Aluminum Fence Install', 'railing': 'Railing Install'
-  };
-  const m = String(material || '').toLowerCase().trim();
-  if (byMaterial[m]) return byMaterial[m];
+  const fromTable = materialItemFor(material);   // v3.70.0 - the Setup table decides first
+  if (fromTable) return fromTable;
   const ft = String(fenceType || '').toLowerCase();
   if (ft.includes('combo') || ft.includes('combination')) return 'Combination Install';
   if (ft.includes('vinyl') || ft.includes('pvc'))        return 'Vinyl Fence Install';
@@ -10077,15 +10150,11 @@ function openProposal() {
   s('prop_custPhone').textContent  = phone || '';
   s('prop_custEmail').textContent  = email || '';
 
-  // Item dropdown — restore saved or auto-select based on fence type
+  // Item dropdown — restore saved or pick from the Material table in Setup (v3.70.0)
   const itemSel = s('prop_item');
   if (itemSel) {
     const saved = curIdx >= 0 ? jobs[curIdx].proposalItem : '';
-    if (saved) {
-      itemSel.value = saved;
-    } else {
-      itemSel.value = proposalItemFor(val('material'), fenceType);   // v3.69.2 - Material first, fence type text second
-    }
+    populateProposalItems(saved || proposalItemFor(val('material'), fenceType));
   }
 
   const DEFAULT_DESC = 'See scope of work above for project details. Cash Price requires client to advise prior to acceptance of proposal.';
@@ -11202,6 +11271,7 @@ function loadSettings() {
   if (settings.companyEmail) document.getElementById('companyEmail').value = settings.companyEmail;
   if (settings.companyAddr)  document.getElementById('companyAddr').value  = settings.companyAddr;
   applyAppLogo();   // v3.69.0
+  renderMaterialItemMap();   // v3.70.0
 }
 
 // Pull settings from Google Sheet — called on startup
@@ -11240,6 +11310,7 @@ async function loadCloudSettings() {
     // v3.25.0 - theme picked on another device
     if (s.theme) { settings.theme = typeof s.theme === 'string' ? s.theme : JSON.stringify(s.theme); refreshThemeFromSettings(); }
     if (typeof s.appLogo === 'string') settings.appLogo = s.appLogo;   // v3.69.0 - logo set on another device
+    if (s.materialItemMap) { try { const o = typeof s.materialItemMap === 'string' ? JSON.parse(s.materialItemMap) : s.materialItemMap; localStorage.setItem('fp_materialItemMap', JSON.stringify(o)); settings.materialItemMap = JSON.stringify(o); } catch (e) {} }   // v3.70.0 - wording set on another device
 
     localStorage.setItem('fp_settings', JSON.stringify(settings));
     loadSettings();
