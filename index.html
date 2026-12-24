@@ -1506,7 +1506,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.3</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.4</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -23839,10 +23839,13 @@ async function woExtend() {
       <button class="btn btn-sm" data-tool="oval">Circle</button>
       <button class="btn btn-sm" data-tool="arrow">Arrow</button>
       <button class="btn btn-sm" data-tool="label">Text label</button>
+      <button class="btn btn-sm" data-tool="post">Add post</button>
       <span class="dw-gap"></span>
       <button class="btn btn-sm" id="dwUndo">Undo</button>
       <button class="btn btn-sm" id="dwClear">Clear all</button>
       <label class="dw-hint">1 square = <select id="dwScale"><option>1</option><option>2</option><option>5</option><option>10</option></select> ft</label>
+      <label class="dw-hint">Posts every <select id="dwSpace"><option value="0">Auto</option><option value="6">6 ft</option><option value="8">8 ft</option><option value="10">10 ft</option></select></label>
+      <button class="btn btn-sm on" id="dwShowPosts">Show posts</button>
       <span style="margin-left:auto" class="dw-hint" id="dwState"></span>
       <button class="btn btn-sm" id="dwSave" style="color:var(--green);border-color:var(--green)">💾 Save drawing</button>
       <button class="btn btn-sm" id="dwClose">Close</button>
@@ -23857,10 +23860,12 @@ async function woExtend() {
       </div>
       <div class="dw-side">
         <div class="dw-card" id="dwPanel"></div>
+        <div class="dw-card"><div class="dw-h">Posts</div><div id="dwPosts"></div></div>
         <div class="dw-card"><div class="dw-h">Footage check</div><div id="dwTotals"></div></div>
         <div class="dw-card dw-hint">
           <b>Draw:</b> press, drag, let go. Start on a dot to connect.<br>
           <b>Change a line:</b> click it.<br>
+          <b>Change a post:</b> click its circle. E end, L line, C corner, B blank, +AL aluminum insert.<br>
           <b>Move a corner:</b> click its line, then drag an orange square.<br>
           <b>Arrow, Rectangle, Circle:</b> pick the tool, then drag. Rectangle and Circle are for pools, sheds and the like.<br>
           <b>Move or recolor:</b> press a rectangle, circle, house box or arrow and drag it, or click it to pick a color. Drag a square handle to resize or turn an arrow. Text moves the moment you drag it.<br>
@@ -23876,10 +23881,93 @@ async function woExtend() {
 const $ = id => document.getElementById(id);
 const svg = $('dwSvg'), art = $('dwArt'), panel = $('dwPanel');
 const GRID = 20;
-const blank = () => ({ v: 1, scale: 5, seq: 1, pts: {}, lines: [], houses: [], labels: [], arrows: [], shapes: [] });
+// ===== Post rules (v3.70.4 app / 2.45.0 backend: the SAME text lives in both) =====
+function fpSpacing(material, override) {
+  const o = Number(override);
+  if (o === 6 || o === 8 || o === 10) return o;
+  const m = String(material || '').toLowerCase();
+  return /alum|rail/.test(m) ? 6 : 8;
+}
+function fpPosts(dr, material) {
+  const spacing = fpSpacing(material, dr.spacing), vinyl = /vinyl|pvc/i.test(String(material || ''));
+  const pts = dr.pts || {}, ov = dr.ov || {}, lines = (dr.lines || []).filter(l => pts[l.a] && pts[l.b]);
+  const unit = (p, q) => { const L = Math.hypot(q.x - p.x, q.y - p.y) || 1; return { x: (q.x - p.x) / L, y: (q.y - p.y) / L }; };
+  const segDist = (p, a, b) => { const vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(p.x - a.x - t * vx, p.y - a.y - t * vy); };
+  const posts = [];
+  let missing = 0;
+  const node = {};
+  lines.forEach(l => [['a', 'b'], ['b', 'a']].forEach(e => {
+    const id = l[e[0]], n = node[id] || (node[id] = { fence: [], gate: [], old: 0, demo: 0, hinge: false });
+    if (l.type === 'fence') n.fence.push(unit(pts[id], pts[l[e[1]]]));
+    else if (l.type === 'gate') {
+      n.gate.push(unit(pts[id], pts[l[e[1]]]));
+      if (Number(l.leaves) === 2 || (l.hinge === 'b' ? 'b' : 'a') === e[0]) n.hinge = true;
+    } else if (l.type === 'existing') n.old++;
+    else n.demo++;
+  }));
+  Object.keys(node).forEach(id => {
+    const n = node[id], p = pts[id], F = n.fence.length, G = n.gate.length;
+    if (!F && !G) return;
+    const notes = [];
+    let t;
+    const turn = (u, v) => 180 - Math.acos(Math.max(-1, Math.min(1, u.x * v.x + u.y * v.y))) * 180 / Math.PI;
+    if (G) {
+      if (!F) t = 'B';
+      else if (F === 1) t = 'E';
+      else { t = 'C'; notes.push('Gate post with fence on ' + F + ' sides, custom route'); }
+      if (G > 1) notes.push('Post shared by two gates');
+    } else if (F === 1) t = 'E';
+    else if (F === 2) {
+      const a = turn(n.fence[0], n.fence[1]);
+      if (a <= 10) t = 'L';
+      else if (Math.abs(a - 90) <= 10) t = 'C';
+      else { t = 'L'; notes.push('Angled turn, check routing'); }
+    } else { t = 'C'; notes.push((F === 3 ? 'T post' : F + '-way post') + ', custom route'); }
+    // existing fence that shares this dot, or that this post sits on
+    const onOld = n.old > 0 || lines.some(l => l.type === 'existing' && l.a !== id && l.b !== id && segDist(p, pts[l.a], pts[l.b]) < 7);
+    if (onOld) notes.push('Meets existing fence: could route into the existing post');
+    if (lines.some(l => l.type === 'fence' && l.a !== id && l.b !== id && segDist(p, pts[l.a], pts[l.b]) < 5)) notes.push('Touches a run without a shared dot, check the drawing');
+    // letters go on the outside of the fence
+    let ox = 0, oy = 0;
+    n.fence.concat(n.gate).forEach(u => { ox -= u.x; oy -= u.y; });
+    if (Math.hypot(ox, oy) < 0.3) { const u = n.fence[0] || n.gate[0]; ox = -u.y; oy = u.x; if (oy < 0 || (oy === 0 && ox > 0)) { ox = -ox; oy = -oy; } }
+    const L = Math.hypot(ox, oy) || 1;
+    posts.push({ k: 'n:' + id, x: p.x, y: p.y, t: t, al: vinyl && n.hinge ? 1 : 0, dx: ox / L, dy: oy / L, notes: notes });
+  });
+  lines.forEach(l => {
+    if (l.type !== 'fence') return;
+    const ft = l.ft === null || l.ft === undefined || l.ft === '' ? NaN : Number(l.ft);
+    if (!(ft > 0)) { missing++; return; }
+    const n = Math.min(200, Math.max(1, Math.ceil(ft / spacing - 1e-9)));
+    const a = pts[l.a], b = pts[l.b], u = unit(a, b);
+    let nx = -u.y, ny = u.x;                      // opposite the footage, which sits above or to the right
+    if (ny < 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }
+    for (let k = 1; k < n; k++) {
+      let f = k * spacing / ft;                   // full panels first, the cut one last
+      if (l.cut) f = 1 - f;
+      posts.push({ k: 'i:' + l.a + '-' + l.b + ':' + k + '/' + n, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, t: 'L', al: 0, dx: nx, dy: ny, notes: [] });
+    }
+  });
+  (dr.add || []).forEach((q, i) => posts.push({ k: 'a:' + i, x: q.x, y: q.y, t: q.t || 'L', al: q.al ? 1 : 0, dx: 0, dy: 1, notes: [], added: true }));
+  const counts = { E: 0, L: 0, C: 0, B: 0, total: 0, al: 0 };
+  posts.forEach(p => {
+    const o = ov[p.k];
+    if (o) {
+      if (o.t === 'X') p.removed = true; else if (o.t) p.t = o.t;
+      if (o.al === 0 || o.al === 1) p.al = o.al;
+      p.changed = true;
+    }
+    if (p.removed) return;
+    counts[p.t]++; counts.total++; if (p.al) counts.al++;
+  });
+  return { posts: posts, counts: counts, spacing: spacing, missing: missing };
+}
+// ===== end post rules =====
+let showPosts = true;
+const blank = () => ({ v: 1, scale: 5, seq: 1, pts: {}, lines: [], houses: [], labels: [], arrows: [], shapes: [], spacing: 0, ov: {}, add: [] });
 const clone = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const isEmpty = x => !x.lines.length && !x.houses.length && !x.labels.length && !(x.arrows || []).length && !(x.shapes || []).length;
+const isEmpty = x => !x.lines.length && !x.houses.length && !x.labels.length && !(x.arrows || []).length && !(x.shapes || []).length && !(x.add || []).length;
 const r2 = n => Math.round(n * 100) / 100;
 
 let d = blank(), tool = 'draw', sel = null, drag = null, history = [], typing = null;
@@ -23887,10 +23975,12 @@ let estId = '', baseAt = '', savedJson = '', saving = false, opening = false;
 const cache = {};   // estimate ID -> drawing from the cloud (null when it has none)
 
 const isOpen = () => !$('mDrawing').classList.contains('hidden');
-const content = x => JSON.stringify(isEmpty(x) ? null : [x.scale, x.pts, x.lines, x.houses, x.labels, x.arrows || [], x.shapes || []]);
+const content = x => JSON.stringify(isEmpty(x) ? null : [x.scale, x.pts, x.lines, x.houses, x.labels, x.arrows || [], x.shapes || [], x.spacing || 0, x.ov || {}, x.add || []]);
 const dirty = () => content(d) !== savedJson;
 const curId = () => (typeof curIdx !== 'undefined' && curIdx >= 0 && jobs[curIdx] && jobs[curIdx].id) ? jobs[curIdx].id : '';
 const formLF = () => Number(($('totalLF') || {}).value) || 0;
+const material = () => (($('material') || {}).value) || (jobs[curIdx] && jobs[curIdx].material) || '';
+const computed = () => fpPosts(d, material());
 
 async function cloud(action, data) {
   const res = await cloudCall({ action: action, data: data });
@@ -23974,7 +24064,9 @@ async function save() {
   try {
     const res = await cloud('saveDrawing', { estimateId: id, drawing: sent, baseUpdatedAt: baseAt });
     cache[id] = isEmpty(sent) ? null : sent;
-    if (estId === id) { baseAt = res.updatedAt || ''; savedJson = sentContent; }
+    const custom = sent.spacing || Object.keys(sent.ov || {}).length || (sent.add || []).length || sent.lines.some(l => l.cut);
+    if (custom && res.posts !== 1) alert('The lines were saved, but your post changes were NOT.\n\nThe backend needs Code57.gs deployed. Deploy it, then press Save drawing again.');
+    if (estId === id) { baseAt = res.updatedAt || ''; savedJson = custom && res.posts !== 1 ? '' : sentContent; }
     showToast('✓ Drawing saved for ' + id);
   } catch (e) { alert('The drawing was NOT saved.\n\n' + e.message); }
   saving = false; paintState(); paintEstimator();
@@ -24103,6 +24195,19 @@ svg.addEventListener('pointerdown', e => {
     const f = $('dwTxt'); if (f) { f.focus(); f.select(); }
     return;
   }
+  if (tool === 'post') {
+    const hit = postAt(p);
+    if (hit) sel = { type: 'post', k: hit.k };
+    else {
+      snapshot();
+      let q = { x: Math.round(p.x), y: Math.round(p.y) };
+      const l = nearLine(p);
+      if (l) { const a = d.pts[l.a], b = d.pts[l.b], vx = b.x - a.x, vy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1))); q = { x: r2(a.x + vx * t), y: r2(a.y + vy * t) }; }
+      d.add = d.add || []; d.add.push({ x: q.x, y: q.y, t: 'L', al: 0 }); showPosts = true;
+      sel = { type: 'post', k: 'a:' + (d.add.length - 1) };
+    }
+    tool = 'draw'; render(); return;
+  }
   if (tool === 'house') { drag = { kind: 'house', a: snap(p), b: snap(p) }; return; }
   if (tool === 'arrow') { drag = { kind: 'arrow', a: snap(p), b: snap(p) }; return; }
   if (tool === 'rect' || tool === 'oval') { drag = { kind: 'shape', shape: tool, a: snap(p), b: snap(p) }; return; }
@@ -24215,7 +24320,8 @@ svg.addEventListener('pointerup', () => {
     const lb = lastIdx(d.labels, x => labelHit(p, x));
     const ar = nearArrow(p), sh = lastIdx(d.shapes, x => inShape(p, x));
     const h = d.houses.findIndex(x => p.x >= x.x && p.x <= x.x + x.w && p.y >= x.y && p.y <= x.y + x.h);
-    sel = lb >= 0 ? { type: 'label', i: lb } : l ? { type: 'line', i: d.lines.indexOf(l), edit: true } : ar >= 0 ? { type: 'arrow', i: ar } : sh >= 0 ? { type: 'shape', i: sh } : h >= 0 ? { type: 'house', i: h } : null;
+    const po = postAt(p);
+    sel = lb >= 0 ? { type: 'label', i: lb } : po ? { type: 'post', k: po.k } : l ? { type: 'line', i: d.lines.indexOf(l), edit: true } : ar >= 0 ? { type: 'arrow', i: ar } : sh >= 0 ? { type: 'shape', i: sh } : h >= 0 ? { type: 'house', i: h } : null;
   }
   render();
   if (fresh) { const f = $('dwFt'); if (f) { f.focus(); f.select(); } }
@@ -24275,6 +24381,15 @@ function render(live) {
     const off = 12 + Math.abs(nx) * (label.length * 3.6);
     s += text((a.x + b.x) / 2 + nx * off, (a.y + b.y) / 2 + ny * off, label, l.type === 'gate' ? '#c2500f' : l.type === 'demo' ? '#b42318' : l.type === 'existing' ? '#667085' : '#1b2b4b');
   });
+  if (showPosts) computed().posts.forEach(p => {
+    const on = sel && sel.type === 'post' && sel.k === p.k;
+    if (on) s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="15" fill="#ffd9bf"/>';
+    if (p.removed) { s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="7" fill="#fff" stroke="#98a2b3" stroke-width="1.5" stroke-dasharray="3 3"/>'; return; }
+    s += '<circle cx="' + p.x + '" cy="' + p.y + '" r="7" fill="#fff" stroke="' + (p.changed || p.added ? '#f26522' : '#1b2b4b') + '" stroke-width="2.5"/>';
+    const word = p.t + (p.al ? ' +AL' : '') + (p.notes.length ? ' *' : '');
+    const off = 17 + Math.abs(p.dx) * (word.length * 3.2);
+    s += text(p.x + p.dx * off, p.y + p.dy * off, word, '#1b2b4b', 14);
+  });
   d.arrows.forEach((a, i) => { if (sel && sel.type === 'arrow' && sel.i === i) s += seg({ x: a.x1, y: a.y1 }, { x: a.x2, y: a.y2 }, '#ffd9bf', 14); s += arrowSvg(a, false); });
   d.labels.forEach((x, i) => {
     const on = sel && sel.type === 'label' && sel.i === i, fs = lsize(x), hw = x.text.length * fs * 0.32 + 8;
@@ -24295,7 +24410,10 @@ function render(live) {
     '<text x="990" y="650" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="14" font-weight="700" fill="#1b2b4b" stroke="#fff" stroke-width="4" paint-order="stroke" pointer-events="none">Drawing area ' + (1000 / GRID * d.scale) + " ft x " + (660 / GRID * d.scale) + " ft (" + d.scale + " ft per square)</text>";
   art.innerHTML = s;
   if (live) return;
-  renderPanel(); renderTotals(); paintState();
+  renderPanel(); renderTotals(); renderPosts(); paintState();
+  $('dwSpace').value = String(d.spacing || 0);
+  $('dwSpace').options[0].textContent = 'Auto (' + fpSpacing(material(), 0) + ' ft)';
+  $('dwShowPosts').classList.toggle('on', showPosts);
   $('dwScale').value = String(d.scale); $('dwUndo').disabled = !history.length;
   document.querySelectorAll('#mDrawing [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === tool));
 }
@@ -24314,11 +24432,23 @@ function renderPanel() {
       const ends = [[aFirst ? 'a' : 'b', across ? 'Left post' : 'Top post'], [aFirst ? 'b' : 'a', across ? 'Right post' : 'Bottom post']];
       h += '<div class="dw-cap">Gate style</div>' + btns('leaves', l.leaves, [[1, 'Single'], [2, 'Double']]);
       if (l.leaves === 1) h += '<div class="dw-cap">Hinge post</div>' + btns('hinge', l.hinge, ends);
+      else h += '<div class="dw-cap">Opening width (ft)</div>' + btns('width', l.ft, [[6, '6'], [8, '8'], [10, '10'], [12, '12']]);
       h += '<div class="dw-cap">Opens</div>' + btns('swing', l.swing, [['in', 'Inward'], ['out', 'Outward']]) +
         '<div class="dw-row"><button class="btn btn-sm" data-act="flip">Flip swing to other side</button></div>' +
         '<div class="dw-hint" style="margin-bottom:8px">Inward means toward the house box. If the picture is wrong, flip it. The word stays.</div>';
     }
+    if (l.type === 'fence' && l.ft > fpSpacing(material(), d.spacing) && l.ft % fpSpacing(material(), d.spacing))
+      h += '<div class="dw-row"><button class="btn btn-sm" data-act="cut">Move short section to other end</button></div>';
     panel.innerHTML = h + doneRow(' line');
+  } else if (sel && sel.type === 'post' && computed().posts.some(p => p.k === sel.k)) {
+    const p = computed().posts.find(q => q.k === sel.k);
+    panel.innerHTML = '<div class="dw-h">This post</div>' + (p.removed ? '<div class="dw-hint" style="margin-bottom:8px">Removed. Not counted.</div>' : '') +
+      '<div class="dw-cap">Type</div>' + btns('ptype', p.removed ? '' : p.t, [['E', 'E end'], ['L', 'L line'], ['C', 'C corner'], ['B', 'B blank']]) +
+      '<div class="dw-cap">Aluminum insert</div>' + btns('pal', p.al, [[1, '+AL'], [0, 'None']]) +
+      p.notes.map(n => '<div class="dw-hint" style="margin-bottom:8px">* ' + esc(n) + '</div>').join('') +
+      '<div class="dw-row" style="margin:0">' + (p.added ? '<button class="btn btn-sm" data-act="delete">Delete post</button>' :
+        (p.removed ? '' : '<button class="btn btn-sm" data-act="delete">Remove post</button>') + (p.changed ? '<button class="btn btn-sm" data-act="pauto">Back to automatic</button>' : '')) +
+      '<button class="btn btn-sm" data-act="done">Done</button></div>';
   } else if (sel && sel.type === 'label' && d.labels[sel.i]) {
     const t = d.labels[sel.i];
     panel.innerHTML = '<div class="dw-h">Text label</div><input class="dw-in" id="dwTxt" maxlength="60" value="' + esc(t.text) + '">' +
@@ -24350,8 +24480,37 @@ function renderTotals() {
     '<div class="dw-check ' + (c.cls || 'wait') + '">' + esc(c.text || (guess ? '⚠ ' + guess + ' line(s) marked ~ still need footage' : '')) + '</div>' +
     '<div class="dw-hint" style="margin-top:6px">Demo ' + sum(d, 'demo') + ' ft and existing ' + sum(d, 'existing') + ' ft are not counted.</div>';
 }
+function renderPosts() {
+  const r = computed(), c = r.counts, mat = material();
+  const row = (k, v) => '<div class="dw-tot"><span>' + k + '</span><b>' + v + '</b></div>';
+  const notes = [];
+  r.posts.forEach(p => { if (!p.removed) p.notes.forEach(n => { if (notes.indexOf(n) < 0) notes.push(n); }); });
+  $('dwPosts').innerHTML = row('E end', c.E) + row('L line', c.L) + row('C corner', c.C) + row('B blank', c.B) + row('<b>Total posts</b>', c.total) + row('Aluminum inserts', c.al) +
+    '<div class="dw-hint">' + r.spacing + ' ft spacing' + (mat ? ' · ' + esc(mat) : '') + '</div>' +
+    (r.missing ? '<div class="dw-check bad">⚠ Count incomplete: ' + r.missing + ' fence line(s) need footage</div>' : '') +
+    (!mat ? '<div class="dw-check wait">⚠ No material on the estimate, so no +AL is added</div>' : '') +
+    notes.map(n => '<div class="dw-check wait">* ' + esc(n) + '</div>').join('');
+}
+function setPost(k, change) {
+  if (k.indexOf('a:') === 0) Object.assign(d.add[Number(k.slice(2))], change);
+  else { d.ov = d.ov || {}; d.ov[k] = Object.assign({}, d.ov[k], change); }
+}
+function removePost() {
+  snapshot();
+  if (sel.k.indexOf('a:') === 0) { d.add.splice(Number(sel.k.slice(2)), 1); sel = null; }
+  else setPost(sel.k, { t: 'X' });
+  render();
+}
+const postAt = p => {
+  if (!showPosts) return null;
+  const m = svg.getScreenCTM(), reach = Math.min(18, Math.max(11, 16 / (m ? m.a : 1)));
+  let best = null, bd = reach;
+  computed().posts.forEach(q => { const k = dist(p, q); if (k < bd) { bd = k; best = q; } });
+  return best;
+};
 function remove() {
   if (!sel) return;
+  if (sel.type === 'post') return removePost();
   snapshot();
   if (sel.type === 'line') { d.lines.splice(sel.i, 1); dropLoosePoints(); }
   else if (sel.type === 'label') d.labels.splice(sel.i, 1);
@@ -24365,6 +24524,13 @@ panel.addEventListener('click', e => {
   const act = b.dataset.act, v = b.dataset.v;
   if (act === 'delete') return remove();
   if (act === 'done') { sel = null; return render(); }
+  if (sel.type === 'post') {
+    snapshot();
+    if (act === 'ptype') setPost(sel.k, { t: v });
+    else if (act === 'pal') setPost(sel.k, { al: Number(v) });
+    else if (act === 'pauto') delete d.ov[sel.k];
+    render(); return;
+  }
   if (sel.type !== 'line') {
     snapshot();
     const it = sel.type === 'arrow' ? d.arrows[sel.i] : sel.type === 'shape' ? d.shapes[sel.i] : sel.type === 'label' ? d.labels[sel.i] : null;
@@ -24384,6 +24550,8 @@ panel.addEventListener('click', e => {
       widenGate(l);
     }
   } else if (act === 'leaves') l.leaves = Number(v);
+  else if (act === 'width') l.ft = Number(v);
+  else if (act === 'cut') { if (l.cut) delete l.cut; else l.cut = 1; }
   else if (act === 'hinge') l.hinge = v;
   else if (act === 'swing') { l.swing = v; l.side = insideSide(l) * (v === 'in' ? 1 : -1); }
   else if (act === 'flip') l.side = -l.side;
@@ -24396,7 +24564,7 @@ panel.addEventListener('input', e => {
   if (e.target.id === 'dwFt') { const n = parseFloat(e.target.value); d.lines[sel.i].ft = isFinite(n) && n >= 0 ? n : null; }
   if (e.target.id === 'dwTxt') d.labels[sel.i].text = e.target.value || 'Label';
   if (e.target.id === 'dwName' && d.shapes[sel.i]) d.shapes[sel.i].name = e.target.value.slice(0, 30);
-  render(true); renderTotals(); paintState();
+  render(true); renderTotals(); renderPosts(); paintState();
 });
 panel.addEventListener('focusout', () => { typing = null; });
 document.addEventListener('keydown', e => {
@@ -24410,8 +24578,10 @@ document.addEventListener('keydown', e => {
 });
 document.querySelectorAll('#mDrawing [data-tool]').forEach(b => b.addEventListener('click', () => { tool = b.dataset.tool; sel = null; render(); }));
 $('dwUndo').addEventListener('click', undo);
-$('dwClear').addEventListener('click', () => { if (isEmpty(d)) return; snapshot(); d = Object.assign(blank(), { scale: d.scale }); sel = null; render(); showToast('Cleared. Undo brings it back.'); });
+$('dwClear').addEventListener('click', () => { if (isEmpty(d)) return; snapshot(); d = Object.assign(blank(), { scale: d.scale, spacing: d.spacing || 0 }); sel = null; render(); showToast('Cleared. Undo brings it back.'); });
 $('dwScale').addEventListener('change', e => { snapshot(); d.scale = Number(e.target.value); render(); });
+$('dwSpace').addEventListener('change', e => { snapshot(); d.spacing = Number(e.target.value); sel = null; render(); });
+$('dwShowPosts').addEventListener('click', () => { showPosts = !showPosts; if (sel && sel.type === 'post') sel = null; render(); });
 $('dwSave').addEventListener('click', save);
 $('dwClose').addEventListener('click', close);
 savedJson = content(d);
