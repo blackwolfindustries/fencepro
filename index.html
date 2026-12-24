@@ -1506,7 +1506,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.4</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.5</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -23860,7 +23860,7 @@ async function woExtend() {
       </div>
       <div class="dw-side">
         <div class="dw-card" id="dwPanel"></div>
-        <div class="dw-card"><div class="dw-h">Posts</div><div id="dwPosts"></div></div>
+        <div class="dw-card"><div class="dw-h">Posts and panels</div><div id="dwPosts"></div></div>
         <div class="dw-card"><div class="dw-h">Footage check</div><div id="dwTotals"></div></div>
         <div class="dw-card dw-hint">
           <b>Draw:</b> press, drag, let go. Start on a dot to connect.<br>
@@ -23881,7 +23881,7 @@ async function woExtend() {
 const $ = id => document.getElementById(id);
 const svg = $('dwSvg'), art = $('dwArt'), panel = $('dwPanel');
 const GRID = 20;
-// ===== Post rules (v3.70.4 app / 2.45.0 backend: the SAME text lives in both) =====
+// ===== Post rules (v3.70.5 app / 2.46.0 backend: the SAME text lives in both) =====
 function fpSpacing(material, override) {
   const o = Number(override);
   if (o === 6 || o === 8 || o === 10) return o;
@@ -23960,7 +23960,51 @@ function fpPosts(dr, material) {
     if (p.removed) return;
     counts[p.t]++; counts.total++; if (p.al) counts.al++;
   });
-  return { posts: posts, counts: counts, spacing: spacing, missing: missing };
+  return { posts: posts, counts: counts, spacing: spacing, missing: missing, panels: fpPanels(dr, material, spacing, posts) };
+}
+// One panel (chain link: one section) for every space between two posts on a fence run.
+// Gate openings, demo and existing fence get none. A cut piece uses a whole panel.
+function fpPanels(dr, material, spacing, posts) {
+  const pts = dr.pts || {}, runs = (dr.lines || []).filter(l => l.type === 'fence' && pts[l.a] && pts[l.b] && Number(l.ft) > 0);
+  const out = { total: 0, full: 0, cuts: [], long: 0, chain: /chain/i.test(String(material || '')), feet: 0 };
+  // which run each hand-added post sits on, and how far along it
+  const added = runs.map(() => []);
+  posts.forEach(p => {
+    if (!p.added || p.removed) return;
+    let best = -1, bd = 3, bf = 0;
+    runs.forEach((l, i) => {
+      const a = pts[l.a], b = pts[l.b], vx = b.x - a.x, vy = b.y - a.y, f = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / (vx * vx + vy * vy || 1)));
+      const k = Math.hypot(p.x - a.x - f * vx, p.y - a.y - f * vy);
+      if (k < bd) { bd = k; best = i; bf = f; }
+    });
+    if (best >= 0) added[best].push(bf);
+  });
+  const sizes = {};
+  runs.forEach((l, i) => {
+    const ft = Number(l.ft), n = Math.min(200, Math.max(1, Math.ceil(ft / spacing - 1e-9)));
+    const at = [0, ft];
+    for (let k = 1; k < n; k++) {
+      const post = posts.find(p => p.k === 'i:' + l.a + '-' + l.b + ':' + k + '/' + n);
+      if (post && !post.removed) at.push(l.cut ? ft - k * spacing : k * spacing);
+    }
+    added[i].forEach(f => at.push(f * ft));
+    at.sort((p, q) => p - q);
+    let last = 0;
+    at.forEach((x, j) => {
+      if (!j || x - last < 0.25 || (x < ft && ft - x < 0.25)) return;
+      let gap = x - last; last = x;
+      if (gap > spacing + 0.05) out.long++;          // wider than a panel, a post is missing
+      while (gap > spacing + 0.05) { out.total++; out.full++; gap -= spacing; }
+      if (gap < 0.05) return;
+      out.total++;
+      if (gap > spacing - 0.05) out.full++;
+      else { const key = Math.round(gap * 12); sizes[key] = (sizes[key] || 0) + 1; }
+    });
+    out.feet += ft;
+  });
+  out.cuts = Object.keys(sizes).map(Number).sort((p, q) => q - p).map(inches => ({ size: (Math.floor(inches / 12) ? Math.floor(inches / 12) + ' ft' : '') + (inches % 12 ? (inches >= 12 ? ' ' : '') + (inches % 12) + ' in' : ''), n: sizes[inches] }));
+  out.feet = Math.round(out.feet * 100) / 100;
+  return out;
 }
 // ===== end post rules =====
 let showPosts = true;
@@ -24481,11 +24525,14 @@ function renderTotals() {
     '<div class="dw-hint" style="margin-top:6px">Demo ' + sum(d, 'demo') + ' ft and existing ' + sum(d, 'existing') + ' ft are not counted.</div>';
 }
 function renderPosts() {
-  const r = computed(), c = r.counts, mat = material();
+  const r = computed(), c = r.counts, pn = r.panels, mat = material();
   const row = (k, v) => '<div class="dw-tot"><span>' + k + '</span><b>' + v + '</b></div>';
   const notes = [];
   r.posts.forEach(p => { if (!p.removed) p.notes.forEach(n => { if (notes.indexOf(n) < 0) notes.push(n); }); });
   $('dwPosts').innerHTML = row('E end', c.E) + row('L line', c.L) + row('C corner', c.C) + row('B blank', c.B) + row('<b>Total posts</b>', c.total) + row('Aluminum inserts', c.al) +
+    (pn.chain ? row('<b>Chain link sections</b>', pn.total) + row('Fabric', pn.feet + ' ft') :
+      row('<b>Panels to order</b>', pn.total) + row('Full ' + r.spacing + ' ft', pn.full) + pn.cuts.map(x => row('Cut to ' + x.size, x.n)).join('')) +
+    (pn.long ? '<div class="dw-check bad">⚠ ' + pn.long + ' opening(s) wider than ' + r.spacing + ' ft. Check for a missing post.</div>' : '') +
     '<div class="dw-hint">' + r.spacing + ' ft spacing' + (mat ? ' · ' + esc(mat) : '') + '</div>' +
     (r.missing ? '<div class="dw-check bad">⚠ Count incomplete: ' + r.missing + ' fence line(s) need footage</div>' : '') +
     (!mat ? '<div class="dw-check wait">⚠ No material on the estimate, so no +AL is added</div>' : '') +
