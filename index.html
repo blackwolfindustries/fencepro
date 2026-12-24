@@ -802,7 +802,8 @@
   }
 
   /* ── MOBILE NAV — only active on tablet/phone ─────────────── */
-  @media(max-width:768px){
+  /* v3.70.3 - phones, plus touch screens up to 1400px (iPad upright and sideways) */
+  @media (max-width:768px), (pointer:coarse) and (max-width:1400px){
     /* Hide desktop nav tabs and header-right items on mobile */
     .nav-tabs{display:none!important}
     .hdr-right .cloud-status{display:none!important}
@@ -858,10 +859,13 @@
   }
 
   /* Hide drawer elements on desktop — they should never appear */
-  @media(min-width:769px){
+  @media (min-width:769px) and (pointer:fine), (min-width:769px) and (pointer:none), (min-width:1401px){
     .mob-burger{display:none!important}
     .mob-drawer{display:none!important}
     .mob-overlay{display:none!important}
+    .mob-act{display:none!important}
+  }
+  @media(min-width:769px){
     /* CRM box always open on desktop */
     .crm-toggle-btn{display:none!important}
     .crm-entry-body{display:flex!important}
@@ -1118,6 +1122,60 @@
     .a-stat-grid{grid-template-columns:repeat(2,1fr)!important}
     .a-2col-grid{grid-template-columns:1fr!important}
     #yoy_chartGrid{grid-template-columns:1fr!important}
+  }
+
+  /* ── v3.70.3 — PHONE + iPAD HEADER ─────────────────────────── */
+  @media (max-width:768px), (pointer:coarse) and (max-width:1400px){
+    .app{height:calc(100vh - 58px - 30px);height:calc(100dvh - 58px - 30px)}
+    .header{gap:10px;padding:0 12px}
+    .hdr-right{margin-left:0;flex-shrink:0}
+    .hdr-right .btn:not(#saveBtn){display:none!important}
+    .hdr-right .cloud-status,.hdr-right .franchise-wrap,.hdr-right .company-wrap{display:none!important}
+    .hdr-right #saveBtn{padding:6px 14px;font-size:13px;min-height:44px}
+    .mob-burger{min-width:44px;min-height:44px;align-items:center}
+    .mob-drawer{height:100dvh}
+    .mob-act{display:flex;gap:8px;padding:12px 18px;border-bottom:1px solid var(--chrome-divider-soft);flex-shrink:0}
+    .mob-act button{flex:1;min-height:44px;justify-content:center}
+  }
+  @media(max-width:480px){
+    .header{gap:8px;padding:0 10px}
+    .logo{font-size:16px;gap:7px}
+    .app-logo-img{max-width:130px}
+  }
+
+  /* ── v3.70.3 — ESTIMATOR IS ONE SCROLLING PAGE (phone, iPad upright) ── */
+  @media (max-width:768px), (pointer:coarse) and (max-width:1050px){
+    .est-layout{display:block;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;min-height:0}
+    .est-main,.est-side{overflow:visible}
+    .est-side{border-left:none;border-top:2px solid var(--border)}
+    .banner-row1{flex-wrap:wrap;gap:10px 16px}
+    .recall-wrap{margin-left:0!important;width:100%;order:10}
+    .recall-wrap input{width:100%!important;box-sizing:border-box;min-height:44px;font-size:16px!important}
+    #recallDropdown{width:100%!important;right:0;left:0}
+  }
+  /* sideways iPad: price strip wraps instead of running off the side */
+  @media (pointer:coarse) and (min-width:1051px) and (max-width:1400px){
+    .price-banner-row{flex-wrap:wrap}
+    .price-banner-row > *{flex:1 1 110px}
+  }
+  /* iPad upright: form in 3 columns, price banner in 4 */
+  @media (pointer:coarse) and (min-width:769px) and (max-width:1050px){
+    .price-banner-row{display:grid!important;grid-template-columns:repeat(4,1fr)}
+    .price-banner-row > *{border-right:none!important;border-bottom:1px solid var(--panel-ink-10)}
+    .est-form-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    .est-form-grid > *{grid-column:span 1!important;min-width:0}
+    .est-form-grid > [style*="grid-column:span 2"]{grid-column:span 2!important}
+    .est-form-grid > [style*="grid-column:span 7"],.est-form-grid > [style*="grid-column:1/-1"]{grid-column:1/-1!important}
+    .est-form-grid input,.est-form-grid select{font-size:16px;min-height:44px;min-width:0}
+    .est-form-grid > [style*="grid-column: span 2"]{grid-column:span 2!important}
+    #moreFieldsPanel{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    .contact-addr-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+    .contact-addr-grid > *{min-width:0}
+  }
+
+  /* zip warning always takes the full row (its style text is rewritten when shown, so it is matched by id) */
+  @media (max-width:768px), (pointer:coarse) and (max-width:1050px){
+    .est-form-grid > #cust_zip_unknown{grid-column:1/-1!important}
   }
 
   @media print{
@@ -1448,7 +1506,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.1</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.3</span>
   </div>
   <nav class="nav-tabs">
     <button class="nav-tab active" onclick="show('est')">Estimator</button>
@@ -1503,6 +1561,10 @@ function applyTheme(raw) {
     <span id="mobBrandName" style="font-weight:800;font-size:16px;color:var(--chrome-text);letter-spacing:-.2px">FencePro</span>
     <button onclick="fpToggleDrawer()" style="background:none;border:none;color:var(--chrome-text-dim);font-size:22px;cursor:pointer;padding:0;line-height:1">&times;</button>
   </div>
+  <div class="mob-act">
+    <button type="button" class="btn btn-a" onclick="fpToggleDrawer();show('est');startNewEstimate()">+ New</button>
+    <button type="button" class="btn" onclick="fpToggleDrawer();openAddContact()">👤 + Contact</button>
+  </div>
   <nav class="mob-drawer-nav">
     <button class="mob-nav-btn" onclick="show('est');fpToggleDrawer()">Estimator</button>
     <button class="mob-nav-btn" onclick="show('board');fpToggleDrawer()">Job Board</button>
@@ -1528,7 +1590,7 @@ function applyTheme(raw) {
     </div>
     <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--chrome-text-dim);font-weight:600">
       <span>Franchise</span>
-      <label class="tog"><input type="checkbox" id="franchTog2" onchange="document.getElementById('franchTog').checked=this.checked;onFranchChange()"><span class="tog-slider"></span></label>
+      <label class="tog"><input type="checkbox" id="franchTog2" onchange="document.getElementById('franchTog').checked=this.checked;onFranchChange();const l=document.getElementById('franchLabel'),m=document.getElementById('franchLabel2');m.textContent=l.textContent;m.style.color=l.style.color"><span class="tog-slider"></span></label>
       <span id="franchLabel2" style="color:var(--accent)">ON</span>
     </div>
     <div class="cloud-status" onclick="show('setup');fpToggleDrawer()" style="margin-top:10px">
@@ -6672,8 +6734,9 @@ function onDemoLFChange() {
   const demoEl  = document.getElementById('demoLF');
   const totalVal = Number(totalEl?.value) || 0;
   const demoVal  = Number(demoEl?.value)  || 0;
-  // Mark as manually set only if user typed something DIFFERENT from total (partial demo)
-  _demoLFManuallySet = (demoVal !== totalVal);
+  // v3.70.2 - a typed 0 always sticks (no demo), and so does any value different from Total.
+  // A value equal to Total goes back to following Total.
+  _demoLFManuallySet = (demoVal === 0) || (demoVal !== totalVal);
   _updateDemoLFWarning();
   recalcDebounced();
 }
@@ -7259,6 +7322,8 @@ function fpToggleDrawer() {
   const ft = document.getElementById('franchTog');
   const ft2 = document.getElementById('franchTog2');
   if (ft && ft2) ft2.checked = ft.checked;
+  const fl = document.getElementById('franchLabel'), fl2 = document.getElementById('franchLabel2');   // v3.70.3
+  if (fl && fl2) { fl2.textContent = fl.textContent; fl2.style.color = fl.style.color; }
   // Sync cloud status into drawer copy
   const dot = document.getElementById('cloudDot');
   const dot2 = document.getElementById('cloudDot2');
@@ -7281,9 +7346,11 @@ function _cloudDataAge() {
 }
 
 function show(id) {
+  const wasEst = !!document.getElementById('s-est')?.classList.contains('active');   // v3.70.3
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('s-' + id).classList.add('active');
+  if (id === 'est' && !wasEst) { const lay = document.querySelector('#s-est .est-layout'); if (lay) lay.scrollTop = 0; }
   const map = {est:0,board:1,jobs:2,summary:3,costs:4,invoices:5,calendar:6,parts:7,vparts:8,analytics:9,setup:10};   // v3.65.3 - Job Costs tab added after Job Summary
   document.querySelectorAll('.nav-tab')[map[id]].classList.add('active');
   try { document.querySelectorAll('.nav-tab')[map[id]].scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) {}   // v3.41.4 - keep the active tab visible when the tab row scrolls
@@ -9770,7 +9837,7 @@ function loadJobLocal(idx) {
   // (it was saved that way on purpose), then update the warning indicator.
   { const tLF = Number(document.getElementById('totalLF')?.value) || 0;
     const dLF = Number(document.getElementById('demoLF')?.value)  || 0;
-    _demoLFManuallySet = (dLF > 0 && dLF !== tLF);
+    _demoLFManuallySet = (dLF !== tLF);   // v3.70.2 - includes Demo 0 on a job that has footage
     _updateDemoLFWarning(); }
   setVal('concBags',    g('concBags',   'Concrete Bags'));
   setVal('cartFee',     g('cartFee',    'Carting Fee'));
@@ -9851,6 +9918,7 @@ function newEst() {
   renderDocs();
   const nums = ['matCost','laborCost','demoLF','addOns','cartFee','discount','numGates','totalLF','concBags'];
   nums.forEach(id => document.getElementById(id).value = '0');
+  _demoLFManuallySet = false;   // v3.70.2 - a new estimate always starts by following Total LF
   const strs = ['custName','custPhone','custEmail','jobAddr','jobAddr2','jobCity','jobState','custZip','custCity','custCounty','lostReason','scopeNotes','internalNotes','custChannel','custCampaign'];
   strs.forEach(id => document.getElementById(id).value = '');
   document.getElementById('projDesc').value     = '';
@@ -9869,7 +9937,7 @@ function newEst() {
   document.getElementById('material').value = '';   // reset material
   populateFenceTypes();                              // re-render so prompt shows
   document.getElementById('jobType').value = 'New';
-  document.getElementById('payMethod').value = 'CC';
+  document.getElementById('payMethod').value = 'CASH';   // v3.70.2 - new estimates start on Cash / Check
   document.getElementById('propStatus').value = 'Draft';
   updateBadge();
   document.getElementById('supplier').value = 'WFL';
@@ -16964,7 +17032,7 @@ function newEstimateLetter() {
     custName: o.custName || '', custPhone: o.custPhone || '', custEmail: o.custEmail || '',
     jobAddr: o.jobAddr || '', jobAddr2: o.jobAddr2 || '', jobCity: o.jobCity || '', jobState: o.jobState || 'NY',
     custZip: o.custZip || '', custCounty: o.custCounty || '', contactUID: o.contactUID || '', company: o.company || activeCompany || 'BWI',
-    jobType: 'New', fenceType: '', material: '', payMethod: 'CC', supplier: 'WFL',
+    jobType: 'New', fenceType: '', material: '', payMethod: 'CASH', supplier: 'WFL',
     totalLF: 0, numGates: 0, markupPct: 40, propStatus: 'Draft',
     matCost: 0, laborCost: 0, demoLF: 0, demoRate: o.demoRate || 0, concBags: 0, cartFee: 0, addOns: 0, discount: 0,
     projDesc: '', lostReason: '', custChannel: o.custChannel || '', custCampaign: o.custCampaign || '', scopeNotes: '', internalNotes: '',
