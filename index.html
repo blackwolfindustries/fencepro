@@ -1548,7 +1548,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.71.0</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.72.0</span>
   </div>
   <nav class="nav-tabs">
     <span class="nav-grp" style="order:1">Sales</span><span class="nav-grp" style="order:11">Jobs</span><span class="nav-grp" style="order:21">Parts</span><span class="nav-grp" style="order:31">Business</span>
@@ -8047,6 +8047,7 @@ async function loadCloudJobCosts() {
   const url = settings.scriptUrl;
   if (!url) return;
   try {
+    const exclEdits = _jcExclEdits;
     const data = await cloudCall({ action: 'getJobCosts' });
     if (!data.costs || !Array.isArray(data.costs)) return;
 
@@ -8083,6 +8084,8 @@ async function loadCloudJobCosts() {
     const deadCosts = new Set(data.removedCostIds || []);
     Object.keys(merged2).forEach(k => { merged2[k] = { ...merged2[k], costs: merged2[k].costs.filter(c => !deadCosts.has(c.id)) }; });
     localStorage.setItem('fp_jobCosts2', JSON.stringify(merged2));
+    // v3.72.0 - excluded jobs, unless one was changed here while this was loading
+    if (Array.isArray(data.excluded) && exclEdits === _jcExclEdits && !_jcExclBusy.size) { _jcExcl = new Set(data.excluded); jcExclStore(); }
 
     // Keep legacy fp_jobCosts in sync too (for any code still reading it)
     const legacyMerged = {};
@@ -16144,6 +16147,31 @@ let _jcPending = {};          // per estimate: cloud saves still in flight
 let _jcFail    = {};          // per estimate: a cloud save failed on this device
 let _jcLastCostLoad = 0;
 
+// v3.72.0 - whole jobs left out of the top totals. The sheet is the source of truth; this is the device's copy.
+let _jcExcl = new Set();
+try { _jcExcl = new Set(JSON.parse(localStorage.getItem('fp_jcExcluded') || '[]')); } catch (e) {}
+let _jcExclEdits = 0;          // goes up on every tap, so an older cloud load cannot undo it
+let _jcExclBusy  = new Set();  // estimate ids being saved
+function jcExclStore() { try { localStorage.setItem('fp_jcExcluded', JSON.stringify([..._jcExcl])); } catch (e) {} }
+
+async function jcExclude(k) {
+  const id = _jcKeys[k];
+  if (id == null || _jcExclBusy.has(id)) return;
+  if (!settings.scriptUrl) { showToast('Not saved: no cloud connection is set up.'); return; }
+  const want = !_jcExcl.has(id);
+  const set = on => { if (on) _jcExcl.add(id); else _jcExcl.delete(id); _jcExclEdits++; jcExclStore(); jcRenderRow(id); jcRenderAgg(); };
+  _jcExclBusy.add(id);
+  set(want);
+  let why = '';
+  try {
+    const r = await cloudCall({ action: 'setJobExclude', data: { estimateId: id, excluded: want } });
+    if (!r || !r.success) why = (r && r.error) || 'no answer from the cloud';
+  } catch (e) { why = e.message || 'no connection'; }
+  _jcExclBusy.delete(id);
+  if (why) { set(!want); showToast('Exclude not saved: ' + why); }
+  else jcRenderRow(id);
+}
+
 const jcFmt  = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const jcFmtR = n => '$' + Math.round(n || 0).toLocaleString();
 function jcAttr(s) { return escHtml(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
@@ -16169,7 +16197,8 @@ function jcStats(j, all) {
   const revenue = j.calc_final || j.finalPrice || 0;     // same source as the sidebar card
   const gp      = revenue - total;
   const gpPct   = revenue > 0 ? (gp / revenue) * 100 : null;
-  return { costs, mat, lab, oth, total, revenue, gp, gpPct, counted: mat > 0 && lab > 0 && revenue > 0 };
+  const excluded = _jcExcl.has(j.id);
+  return { costs, mat, lab, oth, total, revenue, gp, gpPct, excluded, counted: !excluded && mat > 0 && lab > 0 && revenue > 0 };
 }
 
 function jcVisibleJobs(all) {
@@ -16268,17 +16297,21 @@ function jcRowInner(j, k, all) {
         <span style="font-size:12px;font-weight:800;color:var(--orange);font-family:var(--mono)">${escHtml(j.id)}</span>
         <span style="font-size:13px;font-weight:700;color:var(--text)">${escHtml(j.custName || '')}</span>
         <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;border:1px solid ${scol};color:${scol}">${escHtml(st)}</span>
+        ${s.excluded ? '<span style="font-size:10px;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--surface2);border:1px solid var(--border2);color:var(--text2)">EXCLUDED FROM TOTALS</span>' : ''}
         <span id="jcSync-${k}">${jcChipHtml(j.id)}</span>
       </div>
       <div style="font-size:11px;color:var(--text3);margin-top:2px">${escHtml((j.jobAddr || '').split(',')[0])}${tag ? ` · <span style="color:var(--orange);font-weight:700">${tag}</span>` : ''}</div>
     </div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px;${s.excluded ? 'opacity:.45' : ''}">
     ${stat('Price', s.revenue > 0 ? jcFmtR(s.revenue) : '—', '#F26522')}
     ${stat('Costs', jcFmtR(s.total), '#EA580C')}
     ${stat('Profit', s.revenue > 0 ? (s.gp >= 0 ? '+' : '') + jcFmtR(s.gp) : '—', gpColor)}
     ${stat('GM%', s.gpPct !== null ? s.gpPct.toFixed(1) + '%' : '—', pctColor)}
     ${stat('Mat', jcFmtR(s.mat))}
     ${stat('Labor', jcFmtR(s.lab))}
+    </div>
     <button class="btn btn-sm" onclick="event.stopPropagation();jcOpenAdd(${k})">+ Add</button>
+    <button class="btn btn-sm" title="${s.excluded ? 'Count this job in the totals again' : 'Leave this whole job out of the totals'}" ${_jcExclBusy.has(j.id) ? 'disabled' : ''} onclick="event.stopPropagation();jcExclude(${k})" style="min-width:66px">${s.excluded ? 'Include' : 'Exclude'}</button>
     <button class="btn btn-sm" title="Delete this estimate" onclick="event.stopPropagation();jcRemove(${k})" style="padding:4px 7px">🗑</button>
     <span style="color:var(--text3);font-size:12px;width:12px">${open ? '▾' : '▸'}</span>
   </div>`;
@@ -16341,14 +16374,15 @@ function jcRenderAgg(vis, all) {
   if (!el) return;
   all = all || jcLoadAll();
   vis = vis || jcVisibleJobs(all);
-  let rev = 0, tot = 0, mat = 0, lab = 0, oth = 0, n = 0;
+  let rev = 0, tot = 0, mat = 0, lab = 0, oth = 0, n = 0, ex = 0;
   vis.forEach(j => {
     const s = jcStats(j, all);
+    if (s.excluded) ex++;
     if (!s.counted) return;
     n++; rev += s.revenue; tot += s.total; mat += s.mat; lab += s.lab; oth += s.oth;
   });
   el.innerHTML = jcBanner(rev, tot, mat, lab, oth,
-    `${n} of ${vis.length} job${vis.length === 1 ? '' : 's'} counted (needs material, labor and a price)`);
+    `${n} of ${vis.length} job${vis.length === 1 ? '' : 's'} counted (needs material, labor and a price)${ex ? ` · ${ex} excluded` : ''}`);
   const c = document.getElementById('jcCount');
   if (c) c.textContent = vis.length + ' job' + (vis.length === 1 ? '' : 's');
 }
