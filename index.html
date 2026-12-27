@@ -1124,6 +1124,48 @@
     #yoy_chartGrid{grid-template-columns:1fr!important}
   }
 
+  /* ── v3.71.0 — DESKTOP LEFT SIDEBAR ─────────────────────────
+     The same header markup: the menu, logo and Company / Franchise switches are pinned
+     to the left, and the top bar keeps the page name and action buttons. Phone and iPad unchanged. */
+  #fpPageTitle,.nav-grp,.nav-fold{display:none}
+  @media screen and (min-width:769px) and (pointer:fine), screen and (min-width:769px) and (pointer:none), screen and (min-width:1401px){
+    body{--side:200px}
+    body.fp-mini{--side:64px}
+    body .header{padding:0 16px 0 calc(var(--side) + 16px)}
+    body .app{margin-left:var(--side);width:calc(100% - var(--side))}
+    body .statusbar{padding-left:calc(var(--side) + 16px)}
+    #fpPageTitle{display:block;color:var(--chrome-text);font-size:17px;font-weight:800;white-space:nowrap}
+    body .header .logo{position:fixed;left:0;top:0;width:var(--side);height:84px;box-sizing:border-box;padding:8px 10px;background:var(--chrome-bg);
+      z-index:2;flex-wrap:wrap;align-content:center;justify-content:center;gap:4px 8px;overflow:hidden}
+    body .header .logo .app-logo-img{height:40px;max-width:100%}
+    body .header .logo #appVersionStamp{font-size:11px!important;margin-left:0!important}
+    body .header .nav-tabs{position:fixed;left:0;top:84px;bottom:0;width:var(--side);box-sizing:border-box;margin:0;padding:0 8px 126px;
+      display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:2px;overflow-x:hidden;overflow-y:auto;background:var(--chrome-bg);
+      -webkit-mask-image:none;mask-image:none}
+    body .header .nav-tab{display:flex;align-items:center;gap:10px;width:100%;flex-shrink:0;text-align:left;padding:7px 10px;font-size:13px}
+    body .header .nav-tab.active{background:var(--chrome-accent);color:#fff}
+    .nav-tab .ni{width:20px;text-align:center;flex-shrink:0}
+    .nav-grp{display:block;flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--chrome-text-dim);padding:10px 10px 2px}
+    .nav-fold{display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:8px;padding:7px;border:none;background:none;cursor:pointer;
+      color:var(--chrome-text-dim);font:600 12px var(--sans)}
+    .nav-fold .ni{display:none}
+    /* open menu: the two switches sit at the foot of it */
+    body:not(.fp-mini) .header .company-wrap,body:not(.fp-mini) .header .franchise-wrap{position:fixed;left:0;width:var(--side);box-sizing:border-box;
+      padding:8px 14px;margin:0;border:none;background:var(--chrome-bg);z-index:3;justify-content:space-between}
+    body:not(.fp-mini) .header .company-wrap{bottom:40px;height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;border-top:1px solid var(--chrome-divider)}
+    body:not(.fp-mini) #companyBtnGroupHeader{max-width:100%;overflow-x:auto!important}
+    body:not(.fp-mini) #companyBtnGroupHeader button{white-space:nowrap;padding-left:8px!important;padding-right:8px!important;font-size:11px!important}
+    body:not(.fp-mini) .header .franchise-wrap{bottom:0;height:40px}
+    body:not(.fp-mini) .header .company-wrap > span,body:not(.fp-mini) .header .franchise-wrap > span:first-child{display:inline}
+    /* collapsed menu: icons only, switches stay in the top bar */
+    body.fp-mini .header .nav-tabs{padding:0 6px 8px}
+    body.fp-mini .header .nav-tab{justify-content:center;padding:7px 0;font-size:16px}
+    body.fp-mini .nav-tab .nl,body.fp-mini .nav-fold .nl,body.fp-mini #appBrandName{display:none}
+    body.fp-mini .nav-fold .ni{display:inline;font-size:16px}
+    body.fp-mini .nav-grp{font-size:0;padding:0;margin:5px 8px;border-top:1px solid var(--chrome-divider)}
+    body.fp-mini .header .logo .app-logo-img{height:34px}
+  }
+
   /* ── v3.70.3 — PHONE + iPAD HEADER ─────────────────────────── */
   @media (max-width:768px), (pointer:coarse) and (max-width:1400px){
     .app{height:calc(100vh - 58px - 30px);height:calc(100dvh - 58px - 30px)}
@@ -1506,25 +1548,28 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.70.5</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.71.0</span>
   </div>
   <nav class="nav-tabs">
-    <button class="nav-tab active" onclick="show('est')">Estimator</button>
-    <button class="nav-tab" onclick="show('board')">Job Board</button>
-    <button class="nav-tab" onclick="show('jobs')">👥 CRM</button>
-    <button class="nav-tab" onclick="show('summary')">📊 Job Summary</button>
-    <button class="nav-tab" onclick="show('costs')">💰 Job Costs</button>
-    <button class="nav-tab" onclick="show('invoices')">🧾 Invoices</button>
-    <button class="nav-tab" onclick="show('calendar')">📅 Calendar</button>
-    <button class="nav-tab" onclick="show('parts')">Parts DB</button>
-    <button class="nav-tab" onclick="show('vparts')">📦 Vendor Parts</button>
-    <button class="nav-tab" onclick="show('analytics')">📈 Analytics</button>
-    <button class="nav-tab" onclick="show('setup')">⚙ Setup</button>
+    <span class="nav-grp" style="order:1">Sales</span><span class="nav-grp" style="order:11">Jobs</span><span class="nav-grp" style="order:21">Parts</span><span class="nav-grp" style="order:31">Business</span>
+    <button type="button" class="nav-fold" id="navFold" onclick="fpNavFold()" title="Collapse or open the menu" style="order:99"><span class="ni">»</span><span class="nl">« Collapse</span></button>
+    <button class="nav-tab active" onclick="show('est')" title="Estimator" style="order:2"><span class="ni">🧮</span><span class="nl">Estimator</span></button>
+    <button class="nav-tab" onclick="show('board')" title="Job Board" style="order:12"><span class="ni">📋</span><span class="nl">Job Board</span></button>
+    <button class="nav-tab" onclick="show('jobs')" title="CRM" style="order:3"><span class="ni">👥</span><span class="nl">CRM</span></button>
+    <button class="nav-tab" onclick="show('summary')" title="Job Summary" style="order:13"><span class="ni">📊</span><span class="nl">Job Summary</span></button>
+    <button class="nav-tab" onclick="show('costs')" title="Job Costs" style="order:14"><span class="ni">💰</span><span class="nl">Job Costs</span></button>
+    <button class="nav-tab" onclick="show('invoices')" title="Invoices" style="order:15"><span class="ni">🧾</span><span class="nl">Invoices</span></button>
+    <button class="nav-tab" onclick="show('calendar')" title="Calendar" style="order:4"><span class="ni">📅</span><span class="nl">Calendar</span></button>
+    <button class="nav-tab" onclick="show('parts')" title="Parts DB" style="order:22"><span class="ni">🔩</span><span class="nl">Parts DB</span></button>
+    <button class="nav-tab" onclick="show('vparts')" title="Supplier Parts" style="order:23"><span class="ni">📦</span><span class="nl">Supplier Parts</span></button>
+    <button class="nav-tab" onclick="show('analytics')" title="Analytics" style="order:32"><span class="ni">📈</span><span class="nl">Analytics</span></button>
+    <button class="nav-tab" onclick="show('setup')" title="Setup" style="order:33"><span class="ni">⚙</span><span class="nl">Setup</span></button>
   </nav>
   <!-- MOBILE HAMBURGER — hidden on desktop via CSS -->
   <button class="mob-burger" id="mobBurger" onclick="fpToggleDrawer()" aria-label="Open menu">
     <span></span><span></span><span></span>
   </button>
+  <span id="fpPageTitle">Estimator</span>
   <div class="hdr-right">
     <!-- LOCK BUTTON — commented out with passphrase feature
     <button onclick="lockApp()" title="Lock app" style="background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:6px;color:rgba(255,255,255,.6);font-size:12px;font-weight:700;padding:4px 10px;cursor:pointer;font-family:var(--sans);transition:.15s" onmouseover="this.style.borderColor='rgba(255,255,255,.5)'" onmouseout="this.style.borderColor='rgba(255,255,255,.2)'">🔒 Lock</button>
@@ -1553,6 +1598,19 @@ function applyTheme(raw) {
   </div>
 </header>
 
+<script>
+/* v3.71.0 - sidebar open or collapsed */
+(function () {
+  const saved = () => { try { return localStorage.getItem('fp_nav'); } catch (e) { return null; } };
+  let choice = saved();
+  const apply = () => document.body.classList.toggle('fp-mini', window.innerWidth < 1100 || (choice ? choice === 'mini' : window.innerWidth < 1300));
+  const room = () => { const b = document.getElementById('navFold'); if (b) b.style.visibility = window.innerWidth < 1100 ? 'hidden' : ''; };
+  window.fpNavFold = () => { choice = document.body.classList.contains('fp-mini') ? 'full' : 'mini'; try { localStorage.setItem('fp_nav', choice); } catch (e) {} apply(); };
+  window.addEventListener('resize', () => { apply(); room(); });
+  apply(); room();
+})();
+</script>
+
 <!-- MOBILE NAV DRAWER — only visible on mobile, injected here, controlled by CSS -->
 <div class="mob-overlay" id="mobOverlay" onclick="fpToggleDrawer()"></div>
 <div class="mob-drawer" id="mobDrawer">
@@ -1574,7 +1632,7 @@ function applyTheme(raw) {
     <button class="mob-nav-btn" onclick="show('invoices');fpToggleDrawer()">🧾 Invoices</button>
     <button class="mob-nav-btn" onclick="show('calendar');fpToggleDrawer()">📅 Calendar</button>
     <button class="mob-nav-btn" onclick="show('parts');fpToggleDrawer()">Parts DB</button>
-    <button class="mob-nav-btn" onclick="show('vparts');fpToggleDrawer()">📦 Vendor Parts</button>
+    <button class="mob-nav-btn" onclick="show('vparts');fpToggleDrawer()">📦 Supplier Parts</button>
     <button class="mob-nav-btn" onclick="show('analytics');fpToggleDrawer()">📈 Analytics</button>
     <button class="mob-nav-btn" onclick="show('setup');fpToggleDrawer()">⚙ Setup</button>
   </nav>
@@ -7353,6 +7411,7 @@ function show(id) {
   if (id === 'est' && !wasEst) { const lay = document.querySelector('#s-est .est-layout'); if (lay) lay.scrollTop = 0; }
   const map = {est:0,board:1,jobs:2,summary:3,costs:4,invoices:5,calendar:6,parts:7,vparts:8,analytics:9,setup:10};   // v3.65.3 - Job Costs tab added after Job Summary
   document.querySelectorAll('.nav-tab')[map[id]].classList.add('active');
+  { const t = document.getElementById('fpPageTitle'), l = document.querySelectorAll('.nav-tab')[map[id]].querySelector('.nl'); if (t && l) t.textContent = l.textContent; }   // v3.71.0
   try { document.querySelectorAll('.nav-tab')[map[id]].scrollIntoView({ block:'nearest', inline:'nearest' }); } catch (e) {}   // v3.41.4 - keep the active tab visible when the tab row scrolls
   // Sync active state on mobile drawer buttons
   document.querySelectorAll('.mob-nav-btn').forEach((b,i) => b.classList.toggle('active', i === map[id]));
