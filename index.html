@@ -1548,7 +1548,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.73.0</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.74.0</span>
   </div>
   <nav class="nav-tabs">
     <span class="nav-grp" style="order:1">Sales</span><span class="nav-grp" style="order:11">Jobs</span><span class="nav-grp" style="order:21">Parts</span><span class="nav-grp" style="order:31">Business</span>
@@ -16223,7 +16223,7 @@ function jcVisibleJobs(all) {
 }
 
 // The navy margin card, built the same way as the Estimator sidebar card
-function jcBanner(revenue, total, mat, lab, oth, note) {
+function jcBanner(revenue, total, mat, lab, oth, note, showPct) {
   const gp    = revenue - total;
   const gpPct = revenue > 0 ? (gp / revenue) * 100 : null;
   const gpColor  = gp >= 0 ? '#4ADE80' : '#F87171';
@@ -16231,6 +16231,13 @@ function jcBanner(revenue, total, mat, lab, oth, note) {
                    gpPct >= 30 ? '#4ADE80' : gpPct >= 15 ? '#FCD34D' : '#F87171';
   const lbl = 'font-size:9px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:.07em;text-transform:uppercase;margin-bottom:2px';
   const val = 'font-size:16px;font-weight:800;font-family:var(--mono);';
+  // v3.74.0 - top summary only: material and labor as a share of contract price (totals divided by total price)
+  const share = (label, amt) => `<div style="flex:1;min-width:140px;padding:10px 14px;border-right:1px solid rgba(255,255,255,.1)">
+        <div style="${lbl}">${label}</div>
+        <div style="${val}color:#fff">${revenue > 0 ? (amt / revenue * 100).toFixed(1) + '%' : '—'}</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.6)">${jcFmtR(amt)} of contract price</div>
+      </div>`;
+  const pctRow = showPct ? `<div style="display:flex;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.08)">${share('🧱 Material %', mat)}${share('👷 Labor %', lab)}</div>` : '';
   return `<div style="background:linear-gradient(135deg,#1B2B4B 0%,#253659 100%);border-radius:var(--r);overflow:hidden;box-shadow:0 3px 10px rgba(27,43,75,.2)">
     <div style="display:flex;flex-wrap:wrap">
       <div style="flex:1;min-width:100px;padding:10px 14px;border-right:1px solid rgba(255,255,255,.1)">
@@ -16250,9 +16257,10 @@ function jcBanner(revenue, total, mat, lab, oth, note) {
         <div style="${val}color:${pctColor}">${gpPct !== null ? gpPct.toFixed(1) + '%' : '—'}</div>
       </div>
     </div>
+    ${pctRow}
     <div style="padding:6px 14px 8px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:16px;flex-wrap:wrap;align-items:center">
-      ${mat > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">🧱 Mat <strong style="color:#fff">${jcFmtR(mat)}</strong></span>` : ''}
-      ${lab > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">👷 Labor <strong style="color:#fff">${jcFmtR(lab)}</strong></span>` : ''}
+      ${!showPct && mat > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">🧱 Mat <strong style="color:#fff">${jcFmtR(mat)}</strong></span>` : ''}
+      ${!showPct && lab > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">👷 Labor <strong style="color:#fff">${jcFmtR(lab)}</strong></span>` : ''}
       ${oth > 0 ? `<span style="font-size:11px;color:rgba(255,255,255,.6)">📦 Other <strong style="color:#fff">${jcFmtR(oth)}</strong></span>` : ''}
       ${note ? `<span style="font-size:11px;color:rgba(255,255,255,.5);margin-left:auto">${note}</span>` : ''}
     </div>
@@ -16268,6 +16276,39 @@ function jcRenderChip(id) {
   const k = _jcKeys.indexOf(id);
   const el = k >= 0 ? document.getElementById('jcSync-' + k) : null;
   if (el) el.innerHTML = jcChipHtml(id);
+}
+
+// v3.74.0 - this letter's own estimated costs (before markup), as last saved on the estimate
+function jcQuoted(j, k) {
+  const mat  = Number(j.calc_matTotal) || 0;
+  const lab  = Number(j.laborCost) || 0;
+  const lf   = Number(j.demoLF) || 0;
+  const rate = Number(j.demoRate) || 3;
+  const demo = Number(j.calc_demoDol) || lf * rate;
+  const cell = (label, v, sub) => `<div style="min-width:120px">
+      <div style="font-size:9px;font-weight:700;color:var(--text3);letter-spacing:.06em;text-transform:uppercase">${label}</div>
+      <div style="font-size:16px;font-weight:800;font-family:var(--mono);color:var(--text)">${v}</div>
+      <div style="font-size:10px;color:var(--text3)">${sub}</div>
+    </div>`;
+  return `<div style="margin-top:12px;padding:10px 12px;border:1px solid var(--border2);border-radius:var(--r);background:var(--surface2)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text3)">Quoted on this estimate (your cost, before markup)</span>
+      <button class="btn btn-sm" onclick="jcOpenEstimate(${k})">Open estimate</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:20px">
+      ${cell('🧱 Material', mat > 0 ? jcFmt(mat) : '—', 'incl. delivery, tax, fees, concrete')}
+      ${cell('👷 Labor', lab > 0 ? jcFmt(lab) : '—', 'as typed on the estimate')}
+      ${cell('Demo', jcFmt(demo), lf > 0 ? `${lf} LF × ${jcFmt(rate)}` : 'no demo')}
+      ${cell('Labor + Demo', lab + demo > 0 ? jcFmt(lab + demo) : '—', 'if demo is filed as Labor')}
+    </div>
+  </div>`;
+}
+
+function jcOpenEstimate(k) {
+  const idx = (jobs || []).findIndex(x => x && x.id === _jcKeys[k]);
+  if (idx < 0) return;
+  loadJobLocal(idx);
+  show('est');
 }
 
 function jcRowInner(j, k, all) {
@@ -16362,6 +16403,7 @@ function jcRowInner(j, k, all) {
 
   return header + `<div style="padding:0 14px 14px;border-top:1px solid var(--border)">
     <div style="margin-top:12px">${s.costs.length ? jcBanner(s.revenue, s.total, s.mat, s.lab, s.oth, '') : '<div style="font-size:12px;color:var(--text3)">No expenses recorded yet.</div>'}</div>
+    ${jcQuoted(j, k)}
     ${s.costs.length ? `<div style="margin-top:10px">${entryRows}</div>` : ''}
     ${entryLine}
   </div>`;
@@ -16380,7 +16422,7 @@ function jcRenderAgg(vis, all) {
     n++; rev += s.revenue; tot += s.total; mat += s.mat; lab += s.lab; oth += s.oth;
   });
   el.innerHTML = jcBanner(rev, tot, mat, lab, oth,
-    `${n} of ${vis.length} job${vis.length === 1 ? '' : 's'} counted (needs material, labor and a price)${ex ? ` · ${ex} excluded` : ''}`);
+    `${n} of ${vis.length} job${vis.length === 1 ? '' : 's'} counted (needs material, labor and a price)${ex ? ` · ${ex} excluded` : ''}`, true);
   const c = document.getElementById('jcCount');
   if (c) c.textContent = vis.length + ' job' + (vis.length === 1 ? '' : 's');
 }
