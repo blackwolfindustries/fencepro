@@ -1468,6 +1468,128 @@ function applyTheme(raw) {
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+<style id="e3-css">
+/* v3.75.0 - Estimator layout. Look only; no math or saving lives here. */
+#s-est .est-layout{grid-template-columns:minmax(0,1fr) 370px}
+#s-est .est-main{gap:14px;padding:16px;overflow-x:hidden}
+#s-est .est-main>*{flex-shrink:0;width:100%;max-width:1080px;margin:0 auto}
+#s-est .est-side{gap:12px;padding:16px;background:var(--bg);border-left:1px solid var(--border)}
+#s-est .est-side>*{flex-shrink:0}
+.e3-banner{background:var(--panel-bg);border-radius:var(--rl);position:relative;z-index:5}
+.e3-who{padding:12px 16px 4px;color:var(--panel-ink)}
+#e3_name{font-size:19px;font-weight:800;overflow-wrap:anywhere}
+#e3_addr{font-size:12px;color:var(--panel-ink-50);min-height:15px}
+#s-est .e3-banner .banner-row1{gap:8px}
+#e3_stages{display:flex;gap:6px;flex-wrap:wrap;padding:8px 16px 12px}
+#e3_stages span{flex:1;min-width:70px;text-align:center;font-size:11px;font-weight:700;padding:5px 6px;border-radius:999px;border:1px solid var(--panel-ink-10);color:var(--panel-ink-50)}
+#e3_stages span.on{background:var(--panel-accent);border-color:var(--panel-accent);color:var(--panel-accent-text)}
+#s-est .e3-card{padding:16px 18px}
+.e3-h{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:15px;font-weight:800;color:var(--text)}
+.e3-h span{width:24px;height:24px;border-radius:50%;background:var(--orange);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+.e3-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.e3-g>*,.e3-small>*{min-width:0}
+.e3-g>.e3-all{grid-column:1/-1}
+.e3-g>.e3-two{grid-column:span 2}
+#s-est .f label,#s-est .e3-lab{font-size:12px;font-weight:700;color:var(--text2);text-transform:none;letter-spacing:0}
+#s-est input:not([type=file]):not([readonly]),#s-est select,#s-est textarea{border:1.5px solid var(--border2);background-color:var(--input-bg)}
+#s-est input:not([type=file]):not([readonly]):focus,#s-est select:focus,#s-est textarea:focus{border-color:var(--orange)}
+#s-est textarea{resize:vertical;min-height:72px}
+.e3-small{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:10px}
+.e3-small>.s1{grid-column:span 1}.e3-small>.s2{grid-column:span 2}.e3-small>.s3{grid-column:span 3}
+.e3-small>.s5{grid-column:span 5}.e3-small>.s6{grid-column:span 6}
+#s-est .e3-sm{gap:3px}
+#s-est .e3-sm label{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#s-est .e3-sm input,#s-est .e3-sm select{padding:5px 8px;font-size:12px}
+#s-est .e3-sm select{padding-right:26px}
+.e3-zipline{display:flex;align-items:baseline;gap:6px;margin-top:8px;font-size:12px;color:var(--text3);flex-wrap:wrap}
+#s-est .e3-zipline input{border:0;background:transparent;padding:0;font-size:12px;font-weight:700;box-shadow:none;width:auto;field-sizing:content;min-width:2ch;max-width:14ch}
+#s-est #cust_zip_unknown,#s-est #propPickerWrap{margin-top:10px}
+.e3-demo{margin:12px 0;padding:10px 12px 12px;border-radius:var(--r);background:var(--amber-bg);border-left:4px solid var(--amber)}
+.e3-demo-t{font-size:13px;font-weight:800;color:var(--text);margin-bottom:6px}
+#e3_demo{display:block;padding:9px 11px;font-size:15px;font-weight:800;font-family:var(--mono);color:var(--text)}
+/* files */
+.e3-files{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.e3-files>*{min-width:0}
+.e3-lab{margin-bottom:6px}
+.e3-lab span,.e3-hint{font-weight:500;color:var(--text3);font-size:11px}
+.e3-strip{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+#s-est .e3-strip .pdrop{width:64px;height:64px;min-height:0;padding:0;margin:0;flex:0 0 64px;display:flex;align-items:center;justify-content:center;color:var(--text3)}
+#s-est #pgrid{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+#s-est #pgrid .pthumb{width:64px;height:64px;flex:0 0 64px}
+#s-est #docList{flex:1 1 200px;min-width:0;margin-top:0!important;max-height:180px;overflow-y:auto}
+/* price card */
+.e3-price{background:var(--panel-bg);border-radius:var(--rl);padding:16px;color:var(--panel-ink)}
+#s-est #kpiToggleWrap{padding:0!important;border:0!important;justify-content:flex-end;margin-bottom:6px}
+.e3-big #s_cash{font-size:36px!important;line-height:1.1}
+.e3-cc{margin-top:8px}
+#s-est .e3-cc #s_final{font-size:20px!important;opacity:1!important}
+.e3-plf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#e3_bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--panel-ink-10);margin:14px 0 8px}
+#e3_bar i{display:block;width:0}
+#e3_bar i:nth-child(1){background:var(--metric-material)}#e3_bar i:nth-child(2){background:var(--metric-labor)}
+#e3_bar i:nth-child(3){background:var(--metric-caution)}#e3_bar i:nth-child(4){background:var(--metric-cash)}
+.e3-line{display:grid;grid-template-columns:10px 1fr auto 54px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.e3-line i{width:10px;height:10px;border-radius:3px}
+.e3-line em,.e3-line strong,.e3-sub span:last-child{font-style:normal;font-family:var(--mono);text-align:right}
+.e3-sub{display:flex;justify-content:space-between;font-size:11px;color:var(--panel-ink-50);padding:2px 0}
+#s-est .e3-price #taxrow,#s-est .e3-price #taxfinalrow{justify-content:space-between;align-items:baseline;padding:6px 0 0;border:0}
+/* actions */
+#s-est .e3-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+#s-est .e3-actions>*{margin:0;grid-column:1/-1;order:6}
+#s-est .e3-actions .btn{width:100%;justify-content:center}
+#s-est .e3-actions>#wf_void,#s-est .e3-actions>#wf_paywarn{order:0}
+#s-est .e3-actions>.e3-next{order:1;padding:13px;font-size:15px;background:var(--orange)!important;border-color:var(--orange)!important;color:#fff!important}
+#s-est .e3-actions>.e3-main{order:2;grid-column:auto}
+#s-est .e3-actions>#wf_times{order:3}
+#s-est .e3-actions>#e3-more{order:4;background:transparent;border:1px solid var(--border2);color:var(--text2)}
+#s-est .e3-actions>.e3-extra{order:5}
+#s-est #e3-actions:not(.open)>.e3-extra:not(.e3-next){display:none!important}
+#s-est .e3-actions.open>.e3-extra:not(.e3-next){background:var(--surface)!important;border:1px solid var(--border2)!important;color:var(--text)!important}
+#s-est .e3-actions.open>.e3-del{color:var(--red)!important;border-color:var(--red)!important}
+.e3-calc{padding:12px 14px!important}
+.e3-calc label{display:block;font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px}
+.e3-calcout{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--text3)}
+.e3-calcout strong{font-family:var(--mono);color:var(--text);font-size:14px}
+.e3-det{background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}
+.e3-det>summary{cursor:pointer;padding:11px 14px;font-size:13px;font-weight:700;color:var(--text2)}
+.e3-det>*:not(summary){margin:0 10px 10px}
+#s-est .e3-det .crm-toggle-btn{display:none}
+#s-est .e3-det .crm-entry-body{max-height:none!important;opacity:1!important;overflow:visible!important;display:block!important}
+
+@media (max-width:1400px) and (min-width:1051px){
+  .e3-small>.s1,.e3-small>.s2{grid-column:span 2}.e3-small>.s3{grid-column:span 4}.e3-small>.s5{grid-column:span 6}
+}
+/* stacked: price first, then the form, then the buttons */
+@media (max-width:768px), (pointer:coarse) and (max-width:1050px){
+  #s-est .est-layout{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+  #s-est .est-main,#s-est .est-side{display:contents}
+  #s-est .est-layout>*>*{order:3;flex-shrink:0;width:auto;max-width:none;margin:6px 10px}
+  #s-est .est-layout .e3-banner{order:1}
+  #s-est .est-layout .e3-price{order:2}
+  #s-est .est-layout .est-side>*:not(.e3-price){order:4}
+}
+@media (max-width:900px){ .e3-g{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:600px){
+  .e3-g{grid-template-columns:minmax(0,1fr)}
+  .e3-g>.e3-two{grid-column:auto}
+  .e3-files{grid-template-columns:minmax(0,1fr)}
+  .e3-small>.s1,.e3-small>.s2,.e3-small>.s3{grid-column:span 4}
+  .e3-small>.s5{grid-column:span 8}.e3-small>.s6{grid-column:span 6}
+  .e3-small>.s2{grid-column:span 4}
+}
+@media (pointer:coarse){ #s-est input,#s-est select,#s-est textarea{font-size:16px!important} }
+#s-est .e3-actions>.btn.e3-next{order:1}
+#s-est .e3-actions>.btn.e3-del{order:7}
+#s-est .e3-actions.open>.e3-del.e3-extra{color:var(--red)!important;border-color:var(--red)!important}
+#s-est .e3-g>.f>label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#e3_stages span{white-space:nowrap}
+@media (max-width:600px){ #e3_stages{gap:4px;padding:8px 10px 10px} #e3_stages span{min-width:0;font-size:10px;padding:4px 2px} }
+#s-est .e3-price #taxrow,#s-est .e3-price #taxfinalrow{border:0!important}
+#s-est .e3-zipline input{font-size:13px!important;padding-right:4px}
+#demoLF_label{text-transform:none!important}
+@media print{ #s-est .e3-banner #e3_stages{display:none} }
+</style>
 </head>
 <body>
 
@@ -1548,7 +1670,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.74.0</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.75.0</span>
   </div>
   <nav class="nav-tabs">
     <span class="nav-grp" style="order:1">Sales</span><span class="nav-grp" style="order:11">Jobs</span><span class="nav-grp" style="order:21">Parts</span><span class="nav-grp" style="order:31">Business</span>
@@ -1666,12 +1788,9 @@ function applyTheme(raw) {
 
 <!-- ══ MAIN FORM ══ -->
 <div class="est-main">
-
-  <!-- ── TOP BANNER ──────────────────────────────────────── -->
-  <div style="background:linear-gradient(135deg,var(--panel-grad-start) 0%,var(--panel-grad-end) 100%);border-radius:12px;box-shadow:var(--panel-shadow);flex-shrink:0">
-
-    <!-- Row 1: Job # + Status + Recall Search -->
-    <div class="banner-row1" style="display:flex;align-items:center;gap:16px;padding:12px 18px;border-bottom:1px solid var(--panel-ink-10)">
+  <div class="e3-banner">
+    <div class="e3-who"><div id="e3_name">New estimate</div><div id="e3_addr"></div></div>
+    <div class="banner-row1" style="display:flex;align-items:center;gap:16px;padding:12px 18px;flex-wrap:wrap">
       <div>
         <div style="font-size:9px;font-weight:700;color:var(--panel-ink-50);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px">Job # ★</div>
         <div style="display:flex;align-items:center;gap:10px">
@@ -1712,80 +1831,13 @@ function applyTheme(raw) {
         "></div>
       </div>
     </div>
-
-    <!-- Row 2: Prices -->
-    <div class="price-banner-row" style="display:flex;align-items:stretch">
-      <!-- CC / Cash toggle pill -->
-      <div id="kpiToggleWrap" style="display:flex;align-items:center;padding:0 12px;border-right:1px solid var(--panel-ink-10);flex-shrink:0">
-        <div style="display:flex;background:var(--panel-well);border-radius:8px;padding:3px;gap:2px">
-          <button id="kpiToggleCC" onclick="setKpiMode('cc')"
-            style="padding:4px 10px;border-radius:6px;border:none;font-size:10px;font-weight:800;letter-spacing:.04em;cursor:pointer;transition:.15s;background:var(--panel-accent);color:var(--panel-accent-text)">CC</button>
-          <button id="kpiToggleCash" onclick="setKpiMode('cash')"
-            style="padding:4px 10px;border-radius:6px;border:none;font-size:10px;font-weight:800;letter-spacing:.04em;cursor:pointer;transition:.15s;background:transparent;color:var(--panel-ink-50)">CASH</button>
-        </div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-right:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Cash / Check Price</div>
-        <div style="font-size:20px;font-weight:800;color:var(--metric-cash);font-family:var(--mono)" id="s_cash">$0</div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-right:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">CC / Finance Price</div>
-        <div style="font-size:16px;font-weight:600;color:var(--panel-accent);font-family:var(--mono);opacity:.8" id="s_final">$0</div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-right:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Price per LF</div>
-        <div style="font-size:16px;font-weight:700;color:var(--panel-ink-90);font-family:var(--mono)" id="s_plf">—</div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-right:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Fence-Only $/LF</div>
-        <div style="font-size:16px;font-weight:700;color:var(--metric-fence);font-family:var(--mono)" id="s_plf_fence" title="Price per LF with demo's cost and markup backed out">—</div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-right:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Gross Margin $</div>
-        <div style="font-size:16px;font-weight:700;color:var(--metric-cash);font-family:var(--mono)" id="s_gmd_banner">—</div>
-        <div style="font-size:9px;color:var(--panel-ink-35);margin-top:2px">Net after franchise: <span style="color:var(--metric-fee);font-family:var(--mono);font-weight:700" id="s_gmd_net">—</span></div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-right:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Gross Margin %</div>
-        <div style="font-size:16px;font-weight:700;color:var(--metric-cash);font-family:var(--mono)" id="s_gm">—</div>
-        <div style="font-size:9px;color:var(--panel-ink-35);margin-top:2px">Net after franchise: <span style="color:var(--metric-fee);font-family:var(--mono);font-weight:700" id="s_gm_net">—</span></div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Franchise Fee (8.5%)</div>
-        <div style="font-size:16px;font-weight:700;color:var(--metric-fee);font-family:var(--mono)" id="s_ff_banner">—</div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-left:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Material %</div>
-        <div style="font-size:16px;font-weight:700;color:var(--metric-material);font-family:var(--mono)" id="s_mat_pct">—</div>
-      </div>
-      <div class="pbc" style="flex:1;padding:10px 16px;border-left:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Labor %</div>
-        <div style="font-size:16px;font-weight:700;color:var(--metric-labor);font-family:var(--mono)" id="s_lab_pct">—</div>
-      </div>
-      <div id="taxrow" class="pbc" style="display:none;flex:1;padding:10px 16px;border-left:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">+ Tax</div>
-        <div style="font-size:14px;font-weight:700;color:var(--panel-ink-70);font-family:var(--mono)" id="s_ctax">$0</div>
-      </div>
-      <div id="taxfinalrow" class="pbc" style="display:none;flex:1;padding:10px 16px;border-left:1px solid var(--panel-ink-10)">
-        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Total w/Tax</div>
-        <div style="font-size:16px;font-weight:700;color:var(--panel-accent);font-family:var(--mono)" id="s_ctfinal">$0</div>
-      </div>
-    </div>
-
+    <div id="e3_stages" aria-label="Job progress"></div>
   </div>
-  <!-- ── ENTRY FORM ── -->
-  <div class="card" style="padding:16px 20px">
-    <div class="est-form-grid" style="display:grid;grid-template-columns:repeat(6,1fr) 1fr;gap:10px 12px;align-items:start">
-
-      <!-- ROW 1: Job Type · Customer Name (span 2) · Zip · City · County · Payment -->
-      <div class="f">
-        <label>JOB TYPE ★</label>
-        <select id="jobType" onchange="recalc()">
-          <option>New</option><option>Replace</option><option>Repair</option><option>Material Resale</option>
-        </select>
-      </div>
-      <div class="f" style="position:relative;grid-column:span 2">
-        <label>CUSTOMER NAME ★
+  <section class="card e3-card">
+    <h2 class="e3-h"><span>1</span>Customer</h2>
+    <div class="e3-g">
+<div class="f" style="position:relative;">
+        <label>Customer name ★
           <span id="contactsStatus" style="font-size:9px;font-weight:500;color:var(--text3);margin-left:6px;text-transform:none;letter-spacing:0"></span>
         </label>
         <input id="custName" placeholder="Type to search contacts..." autocomplete="off"
@@ -1797,19 +1849,29 @@ function applyTheme(raw) {
           box-shadow:var(--shadow);
         "></div>
       </div>
-      <div class="f">
-        <label>ZIP CODE ★</label>
+<div class="f"><label>Phone</label><input id="custPhone" placeholder="(631) 555-0000" oninput="formatPhone(this);markEstContactDirty('phone')"></div>
+<div class="f"><label>Email</label><input type="email" id="custEmail" placeholder="customer@email.com" oninput="markEstContactDirty('email')"></div>
+    </div>
+    <div class="e3-small">
+<div class="f e3-sm s5" style="gap:3px;"><label>Street address</label><input id="jobAddr" placeholder="123 Main St" oninput="refreshPropPicker()"></div>
+<div class="f e3-sm s1"><label>Unit</label><input id="jobAddr2" placeholder="Unit 2B (optional)" oninput="refreshPropPicker()"></div>
+<div class="f e3-sm s3"><label>City</label><input id="jobCity" placeholder="Commack"></div>
+<div class="f e3-sm s1"><label>State</label><input id="jobState" value="NY" placeholder="NY"></div>
+<div class="f e3-sm s2">
+        <label>ZIP ★</label>
         <input id="custZip" placeholder="11725" maxlength="5" oninput="onZip()">
       </div>
-      <div class="f">
-        <label>CITY <span style="font-size:9px;color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">auto</span></label>
-        <input id="custCity" readonly style="background:var(--surface2);color:var(--text3)" placeholder="—">
+<div class="f e3-sm s6">
+        <label>Channel</label>
+        <input id="custChannel" placeholder="e.g. Google, Referral">
       </div>
-      <div class="f">
-        <label>COUNTY <span style="font-size:9px;color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">auto</span></label>
-        <input id="custCounty" readonly style="background:var(--surface2);color:var(--text3)" placeholder="—">
+<div class="f e3-sm s6">
+        <label>Campaign</label>
+        <input id="custCampaign" placeholder="e.g. Spring 2026">
       </div>
-      <div id="cust_zip_unknown" style="display:none;grid-column:1/-1;background:var(--notice-bg);border:1px solid var(--notice-border);border-radius:var(--r);padding:10px 12px;margin:2px 0 4px">
+    </div>
+    <div class="e3-zipline">From ZIP: <input id="custCity" readonly tabindex="-1" aria-label="City from ZIP" placeholder="—"> <input id="custCounty" readonly tabindex="-1" aria-label="County from ZIP" placeholder="—"> <span>County</span></div>
+<div id="cust_zip_unknown" style="display:none;grid-column:1/-1;background:var(--notice-bg);border:1px solid var(--notice-border);border-radius:var(--r);padding:10px 12px;margin:2px 0 4px">
         <div style="font-size:12px;color:var(--notice-text);font-weight:600;margin-bottom:8px">⚠️ Zip not recognized — enter city &amp; county so we remember it next time</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="f" style="margin:0">
@@ -1822,70 +1884,68 @@ function applyTheme(raw) {
           </div>
         </div>
       </div>
-      <div class="f">
-        <label>PAYMENT ★</label>
+<div id="propPickerWrap" style="display:none;gap:8px;align-items:flex-end;flex-wrap:wrap">
+        <div class="f" style="gap:3px;flex:1;min-width:220px"><label style="font-size:8px">PROPERTY <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">this customer has more than one address</span></label><select id="propPicker" onchange="onPropPick()" style="padding:5px 8px;font-size:12px"></select></div>
+        <button type="button" class="btn btn-sm" id="propSaveBtn" style="display:none" onclick="saveAddrToContact()">💾 Save this address to contact</button>
+      </div>
+  </section>
+  <section class="card e3-card">
+    <h2 class="e3-h"><span>2</span>Job</h2>
+    <div class="e3-g">
+<div class="f">
+        <label>Job type ★</label>
+        <select id="jobType" onchange="recalc()">
+          <option>New</option><option>Replace</option><option>Repair</option><option>Material Resale</option>
+        </select>
+      </div>
+<div class="f">
+        <label>Fence type ★</label>
+        <input type="text" id="fenceType" list="fenceTypeOptions" autocomplete="off"
+               placeholder="Type or select…" onchange="onFenceTypeChange()">
+        <datalist id="fenceTypeOptions"></datalist>
+      </div>
+<div class="f">
+        <label>Material</label>
+        <select id="material"><option value="">— Select —</option></select>
+      </div>
+<div class="f">
+        <label>Supplier ★</label>
+        <select id="supplier" onchange="onSupplierChange()"></select>
+      </div>
+<div class="f">
+        <label>Total LF ★</label>
+        <input type="number" id="totalLF" value="0" min="0" oninput="onTotalLFChange()">
+        <div id="dwFlag" class="dw-check"></div>
+      </div>
+<div class="f">
+        <label>Gates ★</label>
+        <input type="number" id="numGates" value="0" min="0" oninput="recalcDebounced()">
+      </div>
+<div class="f e3-all">
+        <label>Project description ★</label>
+        <input id="projDesc" placeholder="e.g. 6' Black Chainlink fence, 1 gate, replace existing">
+      </div>
+      <div class="f e3-all"><label for="scopeNotes">Scope of work</label><textarea id="scopeNotes" rows="4" placeholder="Scope of work, materials, special conditions..."></textarea></div>
+    </div>
+  </section>
+  <section class="card e3-card">
+    <h2 class="e3-h"><span>3</span>Costs and price</h2>
+    <div class="e3-g">
+<div class="f">
+        <label>Payment ★</label>
         <select id="payMethod" onchange="recalc()">
           <option value="CASH" selected>Cash / Check</option><option value="CC">Credit Card</option>
           <option value="0% 6M">0% / 6M</option><option value="0% 12M">0% / 12M</option>
           <option value="0% 18M">0% / 18M</option><option value="0% 24M">0% / 24M</option>
         </select>
       </div>
-
-      <!-- ROW 2: Fence Type (span 2) · Project Description (span 3) · Supplier -->
-      <div class="f" style="grid-column:span 2">
-        <label>FENCE TYPE ★</label>
-        <input type="text" id="fenceType" list="fenceTypeOptions" autocomplete="off"
-               placeholder="Type or select…" onchange="onFenceTypeChange()">
-        <datalist id="fenceTypeOptions"></datalist>
-      </div>
-      <div class="f" style="grid-column:span 1">
-        <label>MATERIAL</label>
-        <select id="material"><option value="">— Select —</option></select>
-      </div>
-      <div class="f" style="grid-column:span 2">
-        <label>PROJECT DESCRIPTION ★</label>
-        <input id="projDesc" placeholder="e.g. 6' Black Chainlink fence, 1 gate, replace existing">
-      </div>
-      <div class="f" style="grid-column:span 2">
-        <label>SUPPLIER ★</label>
-        <select id="supplier" onchange="onSupplierChange()"></select>
-      </div>
-
-      <!-- ROW 3: Total LF · Gates · Markup % · Material Cost · Labor Cost · Demo LF · Demo Rate -->
-      <div class="f">
-        <label>TOTAL LF ★</label>
-        <input type="number" id="totalLF" value="0" min="0" oninput="onTotalLFChange()">
-        <div id="dwFlag" class="dw-check"></div>
-      </div>
-      <div class="f">
-        <label>MARKUP % ★</label>
-        <input type="number" id="markupPct" value="40" min="0" max="300" oninput="recalcDebounced()">
-      </div>
-      <div class="f">
-        <label>GATES ★</label>
-        <input type="number" id="numGates" value="0" min="0" oninput="recalcDebounced()">
-      </div>
-      <div class="f">
-        <label>MATERIAL COST ★</label>
+<div class="f">
+        <label>Material cost ($) ★</label>
         <input type="number" id="matCost" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
       </div>
-      <div class="f">
-        <label>LABOR COST ★</label>
-        <input type="number" id="laborCost" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-      </div>
-      <div class="f">
-        <label id="demoLF_label">DEMO LF ★</label>
-        <input type="number" id="demoLF" value="0" min="0" oninput="onDemoLFChange()">
-      </div>
-      <div class="f">
-        <label>DEMO RATE ★</label>
-        <input type="number" id="demoRate" value="3.00" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-      </div>
-
-      <!-- ROW 4: Delivery · Discount · Deposit · Concrete Bags · Status · Channel · Campaign -->
-      <div class="f">
+<div class="f">
         <label style="display:flex;align-items:center;justify-content:space-between">
-          <span>DELIVERY</span>
+          <span>Delivery ($)</span>
           <span style="display:flex;align-items:center;gap:4px;font-size:9px;font-weight:600;color:var(--text3)">
             <label class="tog" style="width:24px;height:14px" title="Override to $0">
               <input type="checkbox" id="deliveryOverride" onchange="onDeliveryOverride()">
@@ -1898,13 +1958,53 @@ function applyTheme(raw) {
           style="background:var(--surface2);color:var(--orange);font-weight:700;cursor:default" value="0" tabindex="-1">
         <div style="font-size:9px;color:var(--text3);margin-top:2px" id="deliveryNote"></div>
       </div>
-      <div class="f">
-        <label>DISCOUNT ($)</label>
+<div class="f">
+        <label>Labor cost ($) ★</label>
+        <input type="number" id="laborCost" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+      </div>
+<div class="f">
+        <label style="display:flex;align-items:center;justify-content:space-between">
+          <span>Concrete bags</span>
+          <span class="badge" id="concreteBadge" style="font-size:8px;padding:1px 5px;background:var(--green-bg);color:var(--green)">Auto</span>
+        </label>
+        <input type="number" id="concBags" value="0" min="0" oninput="recalcDebounced()">
+        <div style="font-size:9px;color:var(--text3);margin-top:2px" id="concreteNote"></div>
+      </div>
+<div class="f">
+            <label>Add-on costs ($)</label>
+            <input type="number" id="addOns" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+          </div>
+    </div>
+    <div class="e3-demo">
+      <div class="e3-demo-t">Demo</div>
+      <div class="e3-g">
+<div class="f">
+        <label id="demoLF_label">Demo LF ★</label>
+        <input type="number" id="demoLF" value="0" min="0" oninput="onDemoLFChange()">
+      </div>
+<div class="f">
+        <label>Demo rate ($ per LF) ★</label>
+        <input type="number" id="demoRate" value="3.00" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+      </div>
+        <div class="f"><label>Demo cost (calculated)</label><output id="e3_demo">$0</output></div>
+      </div>
+    </div>
+    <div class="e3-g">
+<div class="f">
+            <label>Carting fee ($)</label>
+            <input type="number" id="cartFee" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+          </div>
+<div class="f">
+        <label>Markup % ★</label>
+        <input type="number" id="markupPct" value="40" min="0" max="300" oninput="recalcDebounced()">
+      </div>
+<div class="f">
+        <label>Discount ($)</label>
         <input type="number" id="discount" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
       </div>
-      <div class="f" style="grid-column:span 2">
+<div class="f e3-two">
         <label style="display:flex;align-items:center;justify-content:space-between">
-          <span>DEPOSIT</span>
+          <span>Deposit</span>
           <span style="font-size:9px;font-weight:600;color:var(--text3)">% or $ override</span>
         </label>
         <div style="display:flex;gap:6px;align-items:center">
@@ -1919,66 +2019,9 @@ function applyTheme(raw) {
         </div>
         <div style="font-size:10px;color:var(--orange);margin-top:3px;font-weight:600" id="depositPreview"></div>
       </div>
-      <div class="f">
-        <label style="display:flex;align-items:center;justify-content:space-between">
-          <span>CONCRETE BAGS</span>
-          <span class="badge" id="concreteBadge" style="font-size:8px;padding:1px 5px;background:var(--green-bg);color:var(--green)">Auto</span>
-        </label>
-        <input type="number" id="concBags" value="0" min="0" oninput="recalcDebounced()">
-        <div style="font-size:9px;color:var(--text3);margin-top:2px" id="concreteNote"></div>
-      </div>
-      <div class="f">
-        <label>STATUS</label>
-        <select id="propStatus" onchange="updateBadge();if(curIdx>=0){jobs[curIdx].propStatus=this.value;jobs[curIdx].statusChangedAt=new Date().toISOString();persistJobs();renderBoard();}">
-          <option>Draft</option><option>Committed</option><option>Sent</option><option>Accepted</option>
-          <option>Deposit Received</option><option>Scheduled</option><option>In Progress</option>
-          <option>Ready for Invoice</option><option>Invoiced</option><option>Paid in Full</option>
-          <option>Lost</option><option>On Hold</option><option disabled>Void</option>
-        </select>
-      </div>
-      <div class="f" style="display:none">
-        <label>IF LOST — REASON</label>
-        <input id="lostReason" placeholder="Optional">
-      </div>
-
-      <!-- ROW 5: Add-Ons + Carting Fee — collapsed by default -->
-      <div style="grid-column:span 7;margin-top:2px">
-        <button type="button" onclick="toggleMoreFields(this)"
-          style="background:none;border:none;font-size:11px;font-weight:700;color:var(--text3);cursor:pointer;padding:0;font-family:var(--sans);display:flex;align-items:center;gap:4px">
-          <span id="moreFieldsArrow">▶</span> More fields (Add-On Costs, Carting Fee)
-        </button>
-        <div id="moreFieldsPanel" style="display:none;margin-top:10px;grid-template-columns:repeat(7,1fr);gap:10px 12px">
-          <div class="f">
-            <label>ADD-ON COSTS</label>
-            <input type="number" id="addOns" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-          </div>
-          <div class="f">
-            <label>CARTING FEE</label>
-            <input type="number" id="cartFee" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-          </div>
-        </div>
-      </div>
-
     </div>
-
-    <!-- ── SCOPE OF WORK + INTERNAL NOTES ── -->
-    <div class="scope-notes-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">
-      <div class="card" style="padding:14px 16px">
-        <div class="card-title">Scope of Work</div>
-        <textarea id="scopeNotes" rows="4" placeholder="Scope of work, materials, special conditions..." style="resize:none;height:100px"></textarea>
-      </div>
-      <div class="card" style="padding:14px 16px">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
-          <span class="card-title" style="margin:0">🔒 Internal Notes</span>
-          <span style="font-size:9px;font-weight:600;color:var(--text3);background:var(--surface2);padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em">Never on documents</span>
-        </div>
-        <textarea id="internalNotes" rows="4" placeholder="Internal use only — pricing rationale, customer context, special considerations..." style="resize:none;height:100px;border-color:var(--notice-line-soft)"></textarea>
-      </div>
-    </div>
-
-    <!-- Supplier info strip -->
-    <div id="supplierStrip" style="
-      display:flex;gap:0;margin-top:12px;
+<div id="supplierStrip" style="
+      display:flex;gap:0;margin-top:16px;
       border:1.5px solid var(--border);border-radius:var(--r);overflow:hidden;
       background:var(--surface2);font-size:12px;
     ">
@@ -1999,88 +2042,190 @@ function applyTheme(raw) {
         <div style="font-weight:700;font-family:var(--mono)" id="strip_ccamt">$0.00</div>
       </div>
     </div>
-  </div>
-
-  <!-- ── CHANNEL + CAMPAIGN ── -->
-  <div class="card" style="padding:14px 16px">
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-      <div class="f">
-        <label>CHANNEL</label>
-        <input id="custChannel" placeholder="e.g. Google, Referral">
-      </div>
-      <div class="f">
-        <label>CAMPAIGN</label>
-        <input id="custCampaign" placeholder="e.g. Spring 2026">
-      </div>
-    </div>
-  </div>
-
-  <!-- ── CONTACT & ADDRESS ── -->
-  <div class="card" style="padding:10px 12px">
-    <div class="card-title" style="margin-bottom:8px">Contact & Address</div>
-    <div class="contact-addr-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">
-      <!-- v3.26.0 - property picker: only shown when the linked contact has extra properties (or a new address worth saving) -->
-      <div id="propPickerWrap" style="display:none;grid-column:1/-1;gap:8px;align-items:flex-end;flex-wrap:wrap">
-        <div class="f" style="gap:3px;flex:1;min-width:220px"><label style="font-size:8px">PROPERTY <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text3)">this customer has more than one address</span></label><select id="propPicker" onchange="onPropPick()" style="padding:5px 8px;font-size:12px"></select></div>
-        <button type="button" class="btn btn-sm" id="propSaveBtn" style="display:none" onclick="saveAddrToContact()">💾 Save this address to contact</button>
-      </div>
-      <div class="f" style="gap:3px"><label style="font-size:8px">PHONE</label><input id="custPhone" placeholder="(631) 555-0000" oninput="formatPhone(this);markEstContactDirty('phone')" style="padding:5px 8px;font-size:12px"></div>
-      <div class="f" style="gap:3px"><label style="font-size:8px">EMAIL</label><input type="email" id="custEmail" placeholder="customer@email.com" oninput="markEstContactDirty('email')" style="padding:5px 8px;font-size:12px"></div>
-      <div class="f" style="gap:3px;grid-column:span 2"><label style="font-size:8px">STREET ADDRESS</label><input id="jobAddr" placeholder="123 Main St" oninput="refreshPropPicker()" style="padding:5px 8px;font-size:12px"></div>
-      <div class="f" style="gap:3px"><label style="font-size:8px">UNIT / APT</label><input id="jobAddr2" placeholder="Unit 2B (optional)" oninput="refreshPropPicker()" style="padding:5px 8px;font-size:12px"></div>
-      <div class="f" style="gap:3px"><label style="font-size:8px">CITY</label><input id="jobCity" placeholder="Commack" style="padding:5px 8px;font-size:12px"></div>
-      <div class="f" style="gap:3px"><label style="font-size:8px">STATE</label><input id="jobState" value="NY" placeholder="NY" style="padding:5px 8px;font-size:12px;max-width:60px"></div>
-    </div>
-  </div>
-
-  <!-- ── PHOTOS ── -->
-  <div class="card" style="padding:14px 16px">
-    <div class="card-title">Images</div>
-    <div class="pdrop" id="pdrop" onclick="document.getElementById('pInput').click()"
+  </section>
+  <section class="card e3-card e3-files">
+    <div class="e3-photos">
+      <div class="e3-lab">Images</div>
+      <div class="e3-strip"><div class="pdrop" role="button" aria-label="Upload images" title="Drag and drop or tap to upload images" id="pdrop" onclick="document.getElementById('pInput').click()"
       ondragover="event.preventDefault();this.classList.add('over')"
       ondragleave="this.classList.remove('over')"
       ondrop="onDrop(event)">
-      ↑ drag & drop or tap to upload images
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>
       <input type="file" id="pInput" multiple accept="image/*" style="display:none" onchange="onFiles(event)">
+    </div><div class="pgrid" id="pgrid"></div></div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:6px" id="photoNote"></div>
     </div>
-    <div class="pgrid" id="pgrid"></div>
-    <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:6px" id="photoNote"></div>
-  </div>
-
-  <!-- ── INTERNAL DOCS ── -->
-  <div class="card" style="padding:14px 16px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-      <span class="card-title" style="margin:0">📁 Internal Docs</span>
-      <span style="font-size:9px;font-weight:600;color:var(--text3);background:var(--surface2);padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em">Never on proposals</span>
-    </div>
-    <div id="docUnsavedNote" style="display:none;font-size:11px;color:var(--orange);margin-bottom:8px;padding:6px 8px;background:var(--notice-bg-soft);border-radius:5px;border:1px solid var(--notice-line-mid)">
+    <div class="e3-docs">
+      <div class="e3-lab">Internal documents <span>never on proposals</span></div>
+      <div id="docUnsavedNote" style="display:none;font-size:11px;color:var(--orange);margin-bottom:8px;padding:6px 8px;background:var(--notice-bg-soft);border-radius:5px;border:1px solid var(--notice-line-mid)">
       ⚠ Save this estimate first to enable document uploads.
       <button onclick="saveJob().then(()=>{ if(jobs[curIdx]?.id) document.getElementById('docUnsavedNote').style.display='none'; })"
         style="margin-left:8px;font-size:11px;font-weight:700;color:var(--orange);background:none;border:1px solid var(--orange);border-radius:4px;padding:2px 8px;cursor:pointer">
         💾 Save Now
       </button>
     </div>
-    <div class="pdrop" id="ddrop"
+      <div class="e3-strip"><div class="pdrop" role="button" aria-label="Upload internal documents" title="Drag and drop or tap to upload documents" id="ddrop"
       onclick="onDocClick()"
       ondragover="event.preventDefault();this.classList.add('over')"
       ondragleave="this.classList.remove('over')"
       ondrop="onDocDrop(event)">
-      ↑ drag & drop or tap to upload docs
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>
       <input type="file" id="dInput" multiple
         accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.heic,.txt,.csv"
         style="display:none" onchange="onDocFiles(event)">
+    </div><div style="margin-top:8px;display:flex;flex-direction:column;gap:4px" id="docList"></div></div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:6px" id="docNote"></div>
     </div>
-    <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px" id="docList"></div>
-    <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:6px" id="docNote"></div>
-  </div>
-
+  </section>
+  <section class="card e3-card">
+    <div class="e3-g">
+<div class="f">
+        <label>Status</label>
+        <select id="propStatus" onchange="updateBadge();if(curIdx>=0){jobs[curIdx].propStatus=this.value;jobs[curIdx].statusChangedAt=new Date().toISOString();persistJobs();renderBoard();}">
+          <option>Draft</option><option>Committed</option><option>Sent</option><option>Accepted</option>
+          <option>Deposit Received</option><option>Scheduled</option><option>In Progress</option>
+          <option>Ready for Invoice</option><option>Invoiced</option><option>Paid in Full</option>
+          <option>Lost</option><option>On Hold</option><option disabled>Void</option>
+        </select>
+      </div>
+<div class="f" style="display:none">
+        <label>IF LOST — REASON</label>
+        <input id="lostReason" placeholder="Optional">
+      </div>
+      <div class="f e3-all"><label for="internalNotes">🔒 Internal notes <span class="e3-hint">never on documents</span></label><textarea id="internalNotes" rows="4" placeholder="Internal use only — pricing rationale, customer context, special considerations..." style="border-color:var(--notice-line-soft)"></textarea></div>
+    </div>
+  </section>
 </div><!-- est-main -->
 
 <!-- ══ SIDEBAR ══ -->
 <div class="est-side">
 
-  <!-- CRM Entry Box — moved to top for visibility -->
-  <div class="crm-entry-box" style="background:var(--panel-bg);border-radius:var(--r);padding:13px 15px;flex-shrink:0">
+  <div class="e3-price">
+    <div id="kpiToggleWrap" style="display:flex;align-items:center;padding:0 12px;border-right:1px solid var(--panel-ink-10);flex-shrink:0">
+        <div style="display:flex;background:var(--panel-well);border-radius:8px;padding:3px;gap:2px">
+          <button id="kpiToggleCC" onclick="setKpiMode('cc')"
+            style="padding:4px 10px;border-radius:6px;border:none;font-size:10px;font-weight:800;letter-spacing:.04em;cursor:pointer;transition:.15s;background:var(--panel-accent);color:var(--panel-accent-text)">CC</button>
+          <button id="kpiToggleCash" onclick="setKpiMode('cash')"
+            style="padding:4px 10px;border-radius:6px;border:none;font-size:10px;font-weight:800;letter-spacing:.04em;cursor:pointer;transition:.15s;background:transparent;color:var(--panel-ink-50)">CASH</button>
+        </div>
+      </div>
+    <div class="e3-big"><div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Cash / Check Price</div>
+        <div style="font-size:20px;font-weight:800;color:var(--metric-cash);font-family:var(--mono)" id="s_cash">$0</div></div>
+    <div class="e3-cc"><div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">CC / Finance Price</div>
+        <div style="font-size:16px;font-weight:600;color:var(--panel-accent);font-family:var(--mono);opacity:.8" id="s_final">$0</div></div>
+    <div class="e3-plf"><div class="e3-pl"><div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Price per LF</div>
+        <div style="font-size:16px;font-weight:700;color:var(--panel-ink-90);font-family:var(--mono)" id="s_plf">—</div></div><div class="e3-pl"><div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Fence-Only $/LF</div>
+        <div style="font-size:16px;font-weight:700;color:var(--metric-fence);font-family:var(--mono)" id="s_plf_fence" title="Price per LF with demo's cost and markup backed out">—</div></div></div>
+    <div id="e3_bar" role="img" aria-label="How the price splits into material, labor, demo and margin"><i></i><i></i><i></i><i></i></div>
+    <div class="e3-line"><i style="background:var(--metric-material)"></i><span>Material</span><em><span id="e3_mat">—</span></em><strong><span id="s_mat_pct">—</span></strong></div>
+    <div class="e3-line"><i style="background:var(--metric-labor)"></i><span>Labor</span><em><span id="e3_lab">—</span></em><strong><span id="e3_labpct">—</span></strong></div>
+    <div class="e3-line"><i style="background:var(--metric-caution)"></i><span>Demo</span><em><span id="e3_demo2">—</span></em><strong><span id="e3_dempct">—</span></strong></div>
+    <div class="e3-line"><i style="background:var(--metric-cash)"></i><span>Gross margin</span><em><span id="s_gmd_banner">—</span></em><strong><span id="s_gm">—</span></strong></div>
+    <div class="e3-sub"><span>Labor + demo</span><span id="s_lab_pct">—</span></div>
+    <div class="e3-sub"><span>Margin $ after franchise</span><span id="s_gmd_net">—</span></div>
+    <div class="e3-sub"><span>Margin % after franchise</span><span id="s_gm_net">—</span></div>
+    <div class="e3-sub"><span>Franchise fee (8.5%)</span><span id="s_ff_banner">—</span></div>
+    <div id="taxrow" class="pbc" style="display:none;flex:1;padding:10px 16px;border-left:1px solid var(--panel-ink-10)">
+        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">+ Tax</div>
+        <div style="font-size:14px;font-weight:700;color:var(--panel-ink-70);font-family:var(--mono)" id="s_ctax">$0</div>
+      </div>
+    <div id="taxfinalrow" class="pbc" style="display:none;flex:1;padding:10px 16px;border-left:1px solid var(--panel-ink-10)">
+        <div style="font-size:9px;font-weight:700;color:var(--panel-ink-45);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px">Total w/Tax</div>
+        <div style="font-size:16px;font-weight:700;color:var(--panel-accent);font-family:var(--mono)" id="s_ctfinal">$0</div>
+      </div>
+  </div>
+
+  <div id="e3-actions" class="e3-actions">
+    <div id="wf_void" style="display:none;border:2px solid var(--red);border-radius:var(--r);padding:8px">
+      <div id="wf_void_text" style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px"></div>
+      <button class="btn btn-sm" style="justify-content:center;width:100%" onclick="deleteCurrentEstimate()">Delete This Letter</button>
+    </div>
+    <div id="wf_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);border:1px solid var(--orange);border-radius:var(--r);padding:6px 8px"></div>
+    <button class="e3-main e3-save btn btn-a btn-sm" style="justify-content:center;width:100%" onclick="saveJob()">💾 Save</button>
+    <button class="e3-main e3-prop btn btn-g btn-sm" style="justify-content:center;width:100%" onclick="convertJob()">📄 Proposal</button>
+    <button id="wf_send"     class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-send);color:var(--stage-text);border-color:var(--stage-send)" onclick="generateProposalLink()">📧 Send Proposal Link</button>
+    <button id="wf_accept"   class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept)" onclick="openAcceptProposal()">✅ Accept Proposal</button>
+    <button id="wf_edit_accept" class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-accept-soft);color:var(--stage-accept);border-color:var(--stage-accept-line)" onclick="openEditAcceptance()">✏️ Edit Acceptance</button>
+    <button id="wf_clear_accept" class="e3-extra btn btn-sm" style="justify-content:center;width:100%;display:none;background:transparent;color:var(--text2);border-color:var(--border2)" onclick="clearAcceptanceUi()" title="Take the acceptance off this estimate and put it back to Sent">↩ Clear Acceptance</button>
+    <button id="wf_deposit"  class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-deposit);color:var(--stage-text);border-color:var(--stage-deposit)" onclick="openRecordDeposit()">💰 Record Deposit</button>
+    <button id="wf_receipt" class="e3-extra btn btn-sm" style="justify-content:center;width:100%;display:none;background:var(--stage-receipt-bg);color:var(--stage-accept);border-color:var(--btn-success-border)" onclick="openDepositReceiptForJob()">📄 View / Resend Receipt</button>
+    <button id="wf_schedule" class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-schedule);color:var(--stage-text);border-color:var(--stage-schedule)" onclick="openScheduleJob()">📅 Schedule Job</button>
+    <button id="wf_progress" class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-progress);color:var(--stage-text);border-color:var(--stage-progress)" onclick="markInProgress()">🔨 In Progress</button>
+    <button id="wf_complete" class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-complete);color:var(--stage-text);border-color:var(--stage-complete)" onclick="markJobComplete()">✅ Complete Job</button>
+    <div id="wf_times" style="display:none;font-size:11px;line-height:1.6;color:var(--text2);border:1px solid var(--border);border-radius:var(--r);padding:6px 8px">
+      <div id="wf_times_text"></div>
+      <button class="btn btn-sm" style="margin-top:4px;padding:2px 8px;font-size:11px" onclick="openJobTimes()">⏱ Edit times</button>
+    </div>
+    <button id="wf_invoice"  class="e3-extra btn btn-sm" style="justify-content:center;width:100%" onclick="openInvoice()">🧾 Generate Invoice</button>
+    <button id="wf_payment"  class="e3-extra btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-payment);color:var(--stage-text);border-color:var(--stage-payment)" onclick="openRecordFinalPayment()">💵 Record Final Payment</button>
+    <button type="button" id="e3-more" class="btn btn-sm" aria-expanded="false" onclick="e3More(this)">More actions</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center;color:var(--text3)" onclick="printEstimateProposal()" title="Print or save the customer proposal for this estimate">🖨 Print Proposal</button>
+    <button class="e3-extra e3-del btn btn-sm" style="justify-content:center;color:var(--red);border-color:var(--red)" onclick="deleteCurrentEstimate()">🗑 Delete</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center;color:var(--blue);border-color:var(--blue)" onclick="duplicateEstimate()" title="Copy this estimate as a new one — gets next letter (A→B→C)">📋 Duplicate Estimate</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center;color:var(--green);border-color:var(--green)" onclick="newEstimateLetter()" title="Start a blank estimate for this same customer and job — gets the next letter (A→B→C) when you save. Nothing is copied except the customer, address, company, channel and campaign.">➕ New Estimate Letter</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center;grid-column:span 2" id="btnBomEst" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center;grid-column:span 2" id="btnDrawEst" onclick="openDrawing()" title="Sketch this estimate's fence layout. For reference only: it never changes the estimate">✏️ Drawing</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openWorkOrder()" title="Make a work order for a subcontractor: job site, footage, gates, scope and notes, sent as a link">📝 Work Order</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center" onclick="openCIForm()">📋 CI Form</button>
+    <button class="e3-extra btn btn-sm" style="justify-content:center" onclick="openShare()">⋯ Share</button>
+  </div>
+
+  <div class="sep" id="jobCostsSep" style="display:none"></div>
+  <div id="jobCostsWrap" style="display:none;flex-shrink:0">
+    <div class="side-title" style="margin-top:4px;display:flex;align-items:center;gap:6px">
+      💰 Job Costs
+      <span id="jobCostsCount" style="display:none;background:var(--orange-bg);color:var(--orange);font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px"></span>
+      <button class="btn btn-sm" style="margin-left:auto;font-size:11px;padding:3px 10px"
+        onclick="curIdx>=0 && openAddCostModal(jobs[curIdx].id)">+ Add Expense</button>
+    </div>
+    <div id="est-costs-panel" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card e3-calc">
+    <label for="cashCalcInput">Cash price → markup calculator</label>
+    <input type="number" id="cashCalcInput" placeholder="Cash price, e.g. 4800" oninput="calcCashMarkup()">
+    <div class="e3-calcout"><span>Markup <strong id="cashCalcResult">—</strong></span><span>Markup $ <strong id="cashCalcDol">—</strong></span></div>
+    <div id="cashCalcWarn" style="display:none;font-size:12px;margin-top:4px"></div>
+  </div>
+
+  <details class="e3-det">
+    <summary>Price breakdown</summary>
+    <div class="pblock">
+    <div class="prow"><span class="plabel">Material + Delivery</span><span class="pval" id="s_md">$0.00</span></div>
+    <div class="prow"><span class="plabel">Material Tax</span><span class="pval" id="s_mtax">$0.00</span></div>
+    <div class="prow"><span class="plabel">Supplier CC Fee</span><span class="pval" id="s_sfee">$0.00</span></div>
+    <div class="prow"><span class="plabel">Concrete (all-in)</span><span class="pval" id="s_conc">$0.00</span></div>
+    <div class="prow"><span class="plabel">Labor</span><span class="pval" id="s_lab">$0.00</span></div>
+    <div class="prow"><span class="plabel">Demo</span><span class="pval" id="s_demo">$0.00</span></div>
+    <div class="prow"><span class="plabel">Add-Ons + Carting</span><span class="pval" id="s_add">$0.00</span></div>
+    <div class="prow"><span class="plabel">Discount</span><span class="pval" id="s_disc" style="color:var(--red)">-$0.00</span></div>
+    <div class="prow divider"><span class="plabel">Base Cost</span><span class="pval" id="s_base">$0.00</span></div>
+  </div>
+    <div class="pblock">
+    <div class="prow"><span class="plabel">Target Markup</span><span class="pval" id="s_mu">40%</span></div>
+    <div class="prow" id="frow" style="display:none"><span class="plabel">Franchise Fee (8.5%)</span><span class="pval" id="s_ff">$0.00</span></div>
+    <div class="prow"><span class="plabel">Payment Surcharge</span><span class="pval" id="s_pf">—</span></div>
+    <div class="prow"><span class="plabel">Effective Markup</span><span class="pval" id="s_emu">40%</span></div>
+  </div>
+    <div id="cashrow" style="display:none"><span class="pval" id="s_cash_hidden">$0</span></div>
+    <details>
+    <summary>▸ Internal (eyes only)</summary>
+    <div class="pblock mt6">
+      <div class="prow"><span class="plabel">Supplier</span><span id="s_sn">—</span></div>
+      <div class="prow"><span class="plabel">Delivery Fee</span><span id="s_del">$0</span></div>
+      <div class="prow"><span class="plabel">Supplier CC Rate</span><span id="s_scr">—</span></div>
+      <div class="sep"></div>
+      <div class="prow"><span class="plabel">Gross Margin $</span><span id="s_gmd">$0</span></div>
+      <div class="prow"><span class="plabel">Overhead (15%)</span><span id="s_oh">$0</span></div>
+      <div class="prow"><span class="plabel">Commission (6% of GM)</span><span id="s_com">$0</span></div>
+      <div class="prow"><span class="plabel">Net Profit</span><span id="s_np">$0</span></div>
+    </div>
+  </details>
+  </details>
+
+  <details class="e3-det">
+    <summary>Enter into CRM</summary>
+    <div class="crm-entry-box" style="background:var(--panel-bg);border-radius:var(--r);padding:13px 15px;flex-shrink:0">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
       <div style="font-size:10px;font-weight:800;color:var(--panel-ink-50);letter-spacing:.08em;text-transform:uppercase">📋 Enter Into CRM</div>
       <button class="crm-toggle-btn" onclick="fpToggleCRM(this)" style="display:none;background:none;border:1px solid var(--panel-ink-30);border-radius:5px;color:var(--panel-ink-80);font-size:11px;font-weight:700;padding:4px 10px;cursor:pointer;font-family:var(--sans)">Show ▼</button>
@@ -2118,122 +2263,11 @@ function applyTheme(raw) {
         <span style="font-family:var(--mono);color:var(--metric-cash);font-size:18px;font-weight:800;letter-spacing:-.5px" id="crm_cash">—</span>
       </div>
 
-      <!-- Reverse Cash Markup Calculator -->
-      <div style="height:1px;background:var(--panel-ink-15);margin:8px 0 6px"></div>
-      <div style="font-size:9px;font-weight:800;color:var(--panel-ink-40);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">🔁 Cash Price → Markup Calculator</div>
-      <div style="font-size:11px;color:var(--panel-ink-50);margin-bottom:6px">Enter the cash price you want to offer — get the markup % to enter in SM</div>
-      <div style="display:flex;gap:6px;align-items:center">
-        <div style="position:relative;flex:1">
-          <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--panel-ink-50);font-size:13px">$</span>
-          <input type="number" id="cashCalcInput" placeholder="e.g. 4800"
-            oninput="calcCashMarkup()"
-            style="width:100%;padding:7px 8px 7px 20px;border-radius:7px;border:1.5px solid var(--panel-ink-20);background:var(--panel-ink-08);color:var(--panel-ink);font-size:13px;font-family:var(--mono)">
-        </div>
-        <div style="text-align:right;min-width:90px">
-          <div style="font-size:9px;color:var(--panel-ink-40);text-transform:uppercase;letter-spacing:.06em">Markup %</div>
-          <div style="font-family:var(--mono);color:var(--panel-accent);font-size:16px;font-weight:800" id="cashCalcResult">—</div>
-          <div style="font-size:9px;color:var(--panel-ink-40);text-transform:uppercase;letter-spacing:.06em;margin-top:4px">Markup $</div>
-          <div style="font-family:var(--mono);color:var(--panel-accent);font-size:16px;font-weight:800" id="cashCalcDol">—</div>
-        </div>
-      </div>
-      <div id="cashCalcWarn" style="display:none;font-size:10px;color:var(--panel-warn-text);margin-top:4px"></div>
+      
     </div>
   </div>
-
-  <div class="sep"></div>
-
-  <!-- Workflow buttons — single column, in order -->
-  <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
-    <div id="wf_void" style="display:none;border:2px solid var(--red);border-radius:var(--r);padding:8px">
-      <div id="wf_void_text" style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px"></div>
-      <button class="btn btn-sm" style="justify-content:center;width:100%" onclick="deleteCurrentEstimate()">Delete This Letter</button>
-    </div>
-    <div id="wf_paywarn" style="display:none;font-size:11px;font-weight:700;color:var(--orange);border:1px solid var(--orange);border-radius:var(--r);padding:6px 8px"></div>
-    <button class="btn btn-a btn-sm" style="justify-content:center;width:100%" onclick="saveJob()">💾 Save</button>
-    <button class="btn btn-g btn-sm" style="justify-content:center;width:100%" onclick="convertJob()">📄 Proposal</button>
-    <button id="wf_send"     class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-send);color:var(--stage-text);border-color:var(--stage-send)" onclick="generateProposalLink()">📧 Send Proposal Link</button>
-    <button id="wf_accept"   class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-accept);color:var(--stage-text);border-color:var(--stage-accept)" onclick="openAcceptProposal()">✅ Accept Proposal</button>
-    <button id="wf_edit_accept" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-accept-soft);color:var(--stage-accept);border-color:var(--stage-accept-line)" onclick="openEditAcceptance()">✏️ Edit Acceptance</button>
-    <button id="wf_clear_accept" class="btn btn-sm" style="justify-content:center;width:100%;display:none;background:transparent;color:var(--text2);border-color:var(--border2)" onclick="clearAcceptanceUi()" title="Take the acceptance off this estimate and put it back to Sent">↩ Clear Acceptance</button>
-    <button id="wf_deposit"  class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-deposit);color:var(--stage-text);border-color:var(--stage-deposit)" onclick="openRecordDeposit()">💰 Record Deposit</button>
-    <button id="wf_receipt" class="btn btn-sm" style="justify-content:center;width:100%;display:none;background:var(--stage-receipt-bg);color:var(--stage-accept);border-color:var(--btn-success-border)" onclick="openDepositReceiptForJob()">📄 View / Resend Receipt</button>
-    <button id="wf_schedule" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-schedule);color:var(--stage-text);border-color:var(--stage-schedule)" onclick="openScheduleJob()">📅 Schedule Job</button>
-    <button id="wf_progress" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-progress);color:var(--stage-text);border-color:var(--stage-progress)" onclick="markInProgress()">🔨 In Progress</button>
-    <button id="wf_complete" class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-complete);color:var(--stage-text);border-color:var(--stage-complete)" onclick="markJobComplete()">✅ Complete Job</button>
-    <div id="wf_times" style="display:none;font-size:11px;line-height:1.6;color:var(--text2);border:1px solid var(--border);border-radius:var(--r);padding:6px 8px">
-      <div id="wf_times_text"></div>
-      <button class="btn btn-sm" style="margin-top:4px;padding:2px 8px;font-size:11px" onclick="openJobTimes()">⏱ Edit times</button>
-    </div>
-    <button id="wf_invoice"  class="btn btn-sm" style="justify-content:center;width:100%" onclick="openInvoice()">🧾 Generate Invoice</button>
-    <button id="wf_payment"  class="btn btn-sm" style="justify-content:center;width:100%;background:var(--stage-payment);color:var(--stage-text);border-color:var(--stage-payment)" onclick="openRecordFinalPayment()">💵 Record Final Payment</button>
-  </div>
-
-  <!-- Job Costs — only shown once this estimate has been Accepted or later -->
-  <div class="sep" id="jobCostsSep" style="display:none"></div>
-  <div id="jobCostsWrap" style="display:none;flex-shrink:0">
-    <div class="side-title" style="margin-top:4px;display:flex;align-items:center;gap:6px">
-      💰 Job Costs
-      <span id="jobCostsCount" style="display:none;background:var(--orange-bg);color:var(--orange);font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px"></span>
-      <button class="btn btn-sm" style="margin-left:auto;font-size:11px;padding:3px 10px"
-        onclick="curIdx>=0 && openAddCostModal(jobs[curIdx].id)">+ Add Expense</button>
-    </div>
-    <div id="est-costs-panel" style="margin-top:8px"></div>
-  </div>
-
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;flex-shrink:0">
-    <button class="btn btn-sm" style="justify-content:center;color:var(--text3)" onclick="printEstimateProposal()" title="Print or save the customer proposal for this estimate">🖨 Print Proposal</button>
-    <button class="btn btn-sm" style="justify-content:center;color:var(--red);border-color:var(--red)" onclick="deleteCurrentEstimate()">🗑 Delete</button>
-    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--blue);border-color:var(--blue)" onclick="duplicateEstimate()" title="Copy this estimate as a new one — gets next letter (A→B→C)">📋 Duplicate Estimate</button>
-    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2;color:var(--green);border-color:var(--green)" onclick="newEstimateLetter()" title="Start a blank estimate for this same customer and job — gets the next letter (A→B→C) when you save. Nothing is copied except the customer, address, company, channel and campaign.">➕ New Estimate Letter</button>
-    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" id="btnBomEst" onclick="openBomForEstimate()" title="Open this estimate's bill of materials, or start one named after the customer">📦 Bill of Materials</button>
-    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" id="btnDrawEst" onclick="openDrawing()" title="Sketch this estimate's fence layout. For reference only: it never changes the estimate">✏️ Drawing</button>
-    <button class="btn btn-sm" style="justify-content:center;grid-column:span 2" onclick="openWorkOrder()" title="Make a work order for a subcontractor: job site, footage, gates, scope and notes, sent as a link">📝 Work Order</button>
-    <button class="btn btn-sm" style="justify-content:center" onclick="openCIForm()">📋 CI Form</button>
-    <button class="btn btn-sm" style="justify-content:center" onclick="openShare()">⋯ Share</button>
-  </div>
-
-  <div class="sep"></div>
-  <div class="side-title" style="margin-top:4px">💰 Price Breakdown</div>
-
-  <div class="pblock">
-    <div class="prow"><span class="plabel">Material + Delivery</span><span class="pval" id="s_md">$0.00</span></div>
-    <div class="prow"><span class="plabel">Material Tax</span><span class="pval" id="s_mtax">$0.00</span></div>
-    <div class="prow"><span class="plabel">Supplier CC Fee</span><span class="pval" id="s_sfee">$0.00</span></div>
-    <div class="prow"><span class="plabel">Concrete (all-in)</span><span class="pval" id="s_conc">$0.00</span></div>
-    <div class="prow"><span class="plabel">Labor</span><span class="pval" id="s_lab">$0.00</span></div>
-    <div class="prow"><span class="plabel">Demo</span><span class="pval" id="s_demo">$0.00</span></div>
-    <div class="prow"><span class="plabel">Add-Ons + Carting</span><span class="pval" id="s_add">$0.00</span></div>
-    <div class="prow"><span class="plabel">Discount</span><span class="pval" id="s_disc" style="color:var(--red)">-$0.00</span></div>
-    <div class="prow divider"><span class="plabel">Base Cost</span><span class="pval" id="s_base">$0.00</span></div>
-  </div>
-
-  <div class="pblock">
-    <div class="prow"><span class="plabel">Target Markup</span><span class="pval" id="s_mu">40%</span></div>
-    <div class="prow" id="frow" style="display:none"><span class="plabel">Franchise Fee (8.5%)</span><span class="pval" id="s_ff">$0.00</span></div>
-    <div class="prow"><span class="plabel">Payment Surcharge</span><span class="pval" id="s_pf">—</span></div>
-    <div class="prow"><span class="plabel">Effective Markup</span><span class="pval" id="s_emu">40%</span></div>
-  </div>
-
-  <!-- cash row kept for JS compatibility but hidden — shown in top banner -->
-  <div id="cashrow" style="display:none"><span class="pval" id="s_cash_hidden">$0</span></div>
-
-  <details>
-    <summary>▸ Internal (eyes only)</summary>
-    <div class="pblock mt6">
-      <div class="prow"><span class="plabel">Supplier</span><span id="s_sn">—</span></div>
-      <div class="prow"><span class="plabel">Delivery Fee</span><span id="s_del">$0</span></div>
-      <div class="prow"><span class="plabel">Supplier CC Rate</span><span id="s_scr">—</span></div>
-      <div class="sep"></div>
-      <div class="prow"><span class="plabel">Gross Margin $</span><span id="s_gmd">$0</span></div>
-      <div class="prow"><span class="plabel">Overhead (15%)</span><span id="s_oh">$0</span></div>
-      <div class="prow"><span class="plabel">Commission (6% of GM)</span><span id="s_com">$0</span></div>
-      <div class="prow"><span class="plabel">Net Profit</span><span id="s_np">$0</span></div>
-    </div>
   </details>
 
-  <div class="sep"></div>
-
-  <!-- ── PROPOSAL AUDIT TRAIL ─────────────────────────────── -->
   <div id="auditWrap" style="display:none">
     <div class="side-title" style="margin-top:4px;display:flex;align-items:center;gap:6px">
       📡 Proposal Activity
@@ -2244,7 +2278,6 @@ function applyTheme(raw) {
     <div id="auditEmpty" style="display:none;font-size:11px;color:var(--text3);padding:8px 0">No proposal sent yet for this estimate.</div>
     <div id="auditLoading" style="display:none;font-size:11px;color:var(--text3);padding:8px 0">Loading...</div>
   </div>
-
   <div class="sep" id="auditSep" style="display:none"></div>
 
 </div><!-- est-side -->
@@ -9050,6 +9083,7 @@ function recalc() {
   calcCashMarkup();
 
   status('Calculated · ' + new Date().toLocaleTimeString());
+  if (typeof e3Refresh === 'function') e3Refresh();   // v3.75.0
 }
 
 // ════════════════════════════════════════════════
@@ -9114,6 +9148,7 @@ function setKpiMode(mode) {
   // Mode label so it's always clear which scenario is showing
   const gmLabel = document.querySelector('#s_gm')?.previousElementSibling;
   if (gmLabel) gmLabel.textContent = 'Gross Margin % ' + (isCash ? '(Cash)' : '(CC)');
+  if (typeof e3Refresh === 'function') e3Refresh();   // v3.75.0
 }
 
 // ════════════════════════════════════════════════
@@ -10853,6 +10888,7 @@ function updateBadge() {
   }[s]||'b-y');
   updateWorkflowButtons(s);
   updateJobCostsPanel(s);
+  if (typeof e3Refresh === 'function') e3Refresh();   // v3.75.0
 }
 
 // Job Costs sidebar section (Estimator tab) — hidden only for the
@@ -10954,6 +10990,7 @@ function updateWorkflowButtons(status) {
   mark('wf_payment',  stageIdx >= STAGES.indexOf('Paid in Full'));
   renderJobTimes();   // v3.54.0
   showVoidState(job);
+  if (typeof e3Refresh === 'function') e3Refresh();   // v3.75.0
 }
 
 // ════════════════════════════════════════════════
@@ -24766,6 +24803,66 @@ $('dwSave').addEventListener('click', save);
 $('dwClose').addEventListener('click', close);
 savedJson = content(d);
 })();
+</script>
+
+<script>
+/* v3.75.0 - display only: fills the new header and price card from values the app already calculated */
+function e3More(btn){
+  var open = document.getElementById('e3-actions').classList.toggle('open');
+  btn.textContent = open ? 'Fewer actions' : 'More actions';
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function e3Refresh(){
+  var $ = function(i){ return document.getElementById(i); };
+  if (!$('e3_name')) return;
+  var v = function(i){ var el = $(i); return el ? String(el.value || '').trim() : ''; };
+  $('e3_name').textContent = v('custName') || 'New estimate';
+  $('e3_addr').textContent = [v('jobAddr'), v('jobAddr2'), v('jobCity')].filter(Boolean).join(', ');
+
+  var money = function(n){ return '$' + Math.round(n).toLocaleString(); };
+  var demo = (parseFloat(v('demoLF')) || 0) * (parseFloat(v('demoRate')) || 3);
+  $('e3_demo').textContent = money(demo);
+
+  var c = (typeof lastCalc !== 'undefined' && lastCalc) || {};
+  var isCashPay = v('payMethod') === 'CASH';
+  var mode = isCashPay ? 'cc' : (typeof kpiMode !== 'undefined' ? kpiMode : 'cc');
+  var price = (mode === 'cash' ? c.cash : c.final) || 0;
+  var mat = c.crmMaterial || 0, lab = c.crmLabor || 0, dem = c.crmDemo || 0;
+  var pct = function(n){ return price > 0 ? (n / price * 100).toFixed(1) + '%' : '—'; };
+  $('e3_mat').textContent = price > 0 ? money(mat) : '—';
+  $('e3_lab').textContent = price > 0 ? money(lab) : '—';
+  $('e3_demo2').textContent = price > 0 ? money(dem) : '—';
+  $('e3_labpct').textContent = pct(lab);
+  $('e3_dempct').textContent = pct(dem);
+  var parts = [mat, lab, dem, Math.max(0, price - mat - lab - dem)];
+  var bar = $('e3_bar').children;
+  for (var k = 0; k < 4; k++) bar[k].style.width = price > 0 ? Math.min(100, parts[k] / price * 100) + '%' : '0';
+  if (isCashPay) ['s_cash','s_final'].forEach(function(i){ $(i).parentElement.style.opacity = '1'; });
+
+  var status = v('propStatus');
+  var stages = ['Draft','Committed','Sent','Accepted','Deposit Received','Scheduled','In Progress','Ready for Invoice','Invoiced','Paid in Full'];
+  var at = stages.indexOf(status);
+  var steps = [['Estimate',0],['Accepted',3],['Deposit',4],['Schedule',5],['Invoice',8]];
+  var reached = -1;
+  steps.forEach(function(s, n){ if (at >= s[1]) reached = n; });
+  $('e3_stages').innerHTML = at < 0 ? '' : steps.map(function(s, n){
+    return '<span class="' + (n <= reached ? 'on' : '') + '">' + s[0] + '</span>';
+  }).join('');
+
+  var order = ['wf_send','wf_accept','wf_deposit','wf_schedule','wf_progress','wf_complete','wf_invoice','wf_payment'];
+  var accepted = $('wf_accept').classList.contains('wf-done');
+  var next = null;
+  if (at >= 0) order.some(function(id){
+    var el = $(id);
+    if (!el || el.classList.contains('wf-done') || el.style.display === 'none') return false;
+    if (id === 'wf_send' && accepted) return false;
+    next = el; return true;
+  });
+  order.forEach(function(id){ var el = $(id); if (el) el.classList.toggle('e3-next', el === next); });
+}
+document.addEventListener('input', function(e){ if (e.target.closest && e.target.closest('#s-est')) e3Refresh(); });
+document.addEventListener('change', function(e){ if (e.target.closest && e.target.closest('#s-est')) e3Refresh(); });
+e3Refresh();
 </script>
 </body>
 </html>
