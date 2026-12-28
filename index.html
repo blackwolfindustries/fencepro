@@ -1548,7 +1548,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.72.0</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.73.0</span>
   </div>
   <nav class="nav-tabs">
     <span class="nav-grp" style="order:1">Sales</span><span class="nav-grp" style="order:11">Jobs</span><span class="nav-grp" style="order:21">Parts</span><span class="nav-grp" style="order:31">Business</span>
@@ -16142,7 +16142,6 @@ try {
 } catch (e) {}
 let _jcOpen    = new Set();   // estimate ids whose row is open
 let _jcKeys    = [];          // row number -> estimate id (rebuilt on every full render)
-let _jcSticky  = {};          // per estimate: category, supplier and date kept between entries
 let _jcPending = {};          // per estimate: cloud saves still in flight
 let _jcFail    = {};          // per estimate: a cloud save failed on this device
 let _jcLastCostLoad = 0;
@@ -16345,18 +16344,17 @@ function jcRowInner(j, k, all) {
     </div>`;
   }).join('');
 
-  const sk  = _jcSticky[j.id] || { type: 'Material', vendor: '', date: localYmd() };
   const inp = 'padding:7px 9px;font-size:13px;border:1.5px solid var(--border2);border-radius:var(--r);background:var(--surface);color:var(--text);font-family:var(--sans)';
   const ek  = `onkeydown="if(event.key==='Enter'){event.preventDefault();jcAdd(${k})}"`;
-  const opt = t => `<option value="${t}"${sk.type === t ? ' selected' : ''}>${catIcon[t]} ${t}</option>`;
+  const opt = t => `<option value="${t}">${catIcon[t]} ${t}</option>`;
   const entryLine = `<div style="margin-top:12px;padding:10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r)">
     <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);margin-bottom:6px">Add expense (Enter to save)</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-      <select id="jcCat-${k}" style="${inp}">${opt('Material')}${opt('Labor')}${opt('Other')}</select>
-      <input id="jcVen-${k}" type="text" placeholder="Supplier" value="${jcAttr(sk.vendor)}" ${ek} style="${inp};width:150px">
-      <input id="jcDesc-${k}" type="text" placeholder="Description" ${ek} style="${inp};flex:1;min-width:160px">
-      <input id="jcDate-${k}" type="date" value="${jcAttr(sk.date)}" ${ek} style="${inp}">
-      <input id="jcAmt-${k}" type="text" inputmode="decimal" placeholder="$ 0.00" ${ek} style="${inp};width:110px;font-weight:700;font-family:var(--mono)">
+      <select id="jcCat-${k}" style="${inp};width:170px"><option value="">Choose category</option>${opt('Material')}${opt('Labor')}${opt('Other')}</select>
+      <input id="jcVen-${k}" type="text" placeholder="Supplier" ${ek} style="${inp};width:200px">
+      <input id="jcDesc-${k}" type="text" placeholder="Description" ${ek} style="${inp};width:320px;max-width:100%">
+      <input id="jcDate-${k}" type="date" value="${localYmd()}" ${ek} style="${inp};width:160px">
+      <input id="jcAmt-${k}" type="text" inputmode="decimal" placeholder="$ 0.00" ${ek} style="${inp};width:120px;font-weight:700;font-family:var(--mono)">
       <button class="btn btn-a" onclick="jcAdd(${k})">Add</button>
     </div>
     <div id="jcErr-${k}" style="font-size:12px;color:var(--red);margin-top:6px;min-height:14px"></div>
@@ -16407,8 +16405,8 @@ function jcRenderRow(id, focus) {
   if (!j || !el) return;
   el.innerHTML = jcRowInner(j, k);
   if (focus) {
-    const f = document.getElementById((focus === 'amt' ? 'jcAmt-' : 'jcVen-') + k);
-    if (f) { f.focus(); if (focus === 'ven' && f.select) f.select(); }
+    const f = document.getElementById('jcCat-' + k);
+    if (f) f.focus();
   }
 }
 
@@ -16417,14 +16415,14 @@ function jcToggle(k) {
   if (id == null) return;
   const wasOpen = _jcOpen.has(id);
   if (wasOpen) _jcOpen.delete(id); else _jcOpen.add(id);
-  jcRenderRow(id, wasOpen ? null : 'ven');
+  jcRenderRow(id, !wasOpen);
 }
 
 function jcOpenAdd(k) {
   const id = _jcKeys[k];
   if (id == null) return;
   _jcOpen.add(id);
-  jcRenderRow(id, 'ven');
+  jcRenderRow(id, true);
 }
 
 function jcTrackSave(id, p) {
@@ -16447,17 +16445,17 @@ function jcAdd(k) {
   const amtRaw = g('jcAmt').value.replace(/[^0-9.]/g, '');
   const amount = parseFloat(amtRaw);
   err.textContent = '';
+  if (!type) { err.textContent = 'Please select a category.'; g('jcCat').focus(); return; }
   if (!date) { err.textContent = 'Please enter a date.'; return; }
   if (!amtRaw || isNaN(amount) || amount <= 0) { err.textContent = 'Please enter an amount greater than $0.'; g('jcAmt').focus(); return; }
 
-  _jcSticky[id] = { type, vendor, date };
   const data = getEstCostData(id);
   data.costs.push({
     id: 'cost_' + Date.now(), type, vendor, desc, date, amount,
     estimateId: id, createdAt: new Date().toISOString()
   });
   jcTrackSave(id, saveEstCostData(id, data));
-  jcRenderRow(id, 'amt');
+  jcRenderRow(id, true);   // v3.73.0 - redraws a blank entry line for the next expense
   jcRenderAgg();
   updateJobCostsPanel(val('propStatus'));   // keep the Estimator sidebar in step
   showToast('✓ Expense added');
