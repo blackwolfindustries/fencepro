@@ -1620,6 +1620,22 @@ function applyTheme(raw) {
   #s-est .e3-actions{gap:5px}
   #s-est .e3-actions>.e3-next{padding:8px;font-size:13px}
 }
+/* v3.77.0 - narrow cost boxes */
+.e3-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.e3-row>.f{flex:1 1 128px;max-width:150px;min-width:0}
+.e3-row>.f.e3-dep{flex:0 0 290px;max-width:290px}
+.e3-row>.f.e3-morecost{flex:0 0 auto}
+@media (max-width:600px){ .e3-row>.f{max-width:none} .e3-row>.f.e3-dep{max-width:none} }
+.e3-row[hidden]{display:none}
+#e3_rare{margin-top:12px}
+#e3_rarebtn{height:38px;min-width:52px;font-size:20px;font-weight:800;border:1.5px solid var(--border2);border-radius:var(--r);background:var(--surface);color:var(--text2);cursor:pointer}
+.e3-demo .e3-g{grid-template-columns:repeat(3,150px)}
+@media (max-width:600px){
+  .e3-row>.f{flex:1 1 calc(50% - 6px)}
+  .e3-row>.f.e3-dep{flex:1 1 100%}
+  .e3-row>.f.e3-morecost{flex:0 0 auto}
+  .e3-demo .e3-g{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -1701,7 +1717,7 @@ function applyTheme(raw) {
         <rect x="5" y="4" width="2" height="16" rx="1"/><rect x="17" y="4" width="2" height="16" rx="1"/>
       </svg>
     </div>
-    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.76.0</span>
+    <span id="appBrandName">FencePro</span> <span id="appVersionStamp" style="font-size:14px;font-weight:700;color:#fff;opacity:1;letter-spacing:.04em;vertical-align:middle;margin-left:8px;text-shadow:0 0 1px rgba(0,0,0,.4)">v3.77.0</span>
   </div>
   <nav class="nav-tabs">
     <span class="nav-grp" style="order:1">Sales</span><span class="nav-grp" style="order:11">Jobs</span><span class="nav-grp" style="order:21">Parts</span><span class="nav-grp" style="order:31">Business</span>
@@ -1957,11 +1973,12 @@ function applyTheme(raw) {
         <input id="projDesc" placeholder="e.g. 6' Black Chainlink fence, 1 gate, replace existing">
       </div>
       <div class="f e3-all"><label for="scopeNotes">Scope of work</label><textarea id="scopeNotes" rows="4" placeholder="Scope of work, materials, special conditions..."></textarea></div>
+      <div class="f e3-all"><label for="internalNotes">🔒 Internal notes <span class="e3-hint">never on documents</span></label><textarea id="internalNotes" rows="4" placeholder="Internal use only — pricing rationale, customer context, special considerations..." style="border-color:var(--notice-line-soft)"></textarea></div>
     </div>
   </section>
   <section class="card e3-card">
     <h2 class="e3-h"><span>3</span>Costs and price</h2>
-    <div class="e3-g">
+    <div class="e3-row">
 <div class="f">
         <label>Payment ★</label>
         <select id="payMethod" onchange="recalc()">
@@ -1971,8 +1988,16 @@ function applyTheme(raw) {
         </select>
       </div>
 <div class="f">
+        <label>Markup % ★</label>
+        <input type="number" id="markupPct" value="40" min="0" max="300" oninput="recalcDebounced()">
+      </div>
+<div class="f">
         <label>Material cost ($) ★</label>
         <input type="number" id="matCost" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+      </div>
+<div class="f">
+        <label>Labor cost ($) ★</label>
+        <input type="number" id="laborCost" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
       </div>
 <div class="f">
         <label style="display:flex;align-items:center;justify-content:space-between">
@@ -1989,22 +2014,6 @@ function applyTheme(raw) {
           style="background:var(--surface2);color:var(--orange);font-weight:700;cursor:default" value="0" tabindex="-1">
         <div style="font-size:9px;color:var(--text3);margin-top:2px" id="deliveryNote"></div>
       </div>
-<div class="f">
-        <label>Labor cost ($) ★</label>
-        <input type="number" id="laborCost" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-      </div>
-<div class="f">
-        <label style="display:flex;align-items:center;justify-content:space-between">
-          <span>Concrete bags</span>
-          <span class="badge" id="concreteBadge" style="font-size:8px;padding:1px 5px;background:var(--green-bg);color:var(--green)">Auto</span>
-        </label>
-        <input type="number" id="concBags" value="0" min="0" oninput="recalcDebounced()">
-        <div style="font-size:9px;color:var(--text3);margin-top:2px" id="concreteNote"></div>
-      </div>
-<div class="f">
-            <label>Add-on costs ($)</label>
-            <input type="number" id="addOns" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-          </div>
     </div>
     <div class="e3-demo">
       <div class="e3-demo-t">Demo</div>
@@ -2020,20 +2029,20 @@ function applyTheme(raw) {
         <div class="f"><label>Demo cost (calculated)</label><output id="e3_demo">$0</output></div>
       </div>
     </div>
-    <div class="e3-g">
+    <div class="e3-row">
 <div class="f">
-            <label>Carting fee ($)</label>
-            <input type="number" id="cartFee" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
-          </div>
-<div class="f">
-        <label>Markup % ★</label>
-        <input type="number" id="markupPct" value="40" min="0" max="300" oninput="recalcDebounced()">
+        <label style="display:flex;align-items:center;justify-content:space-between">
+          <span>Concrete bags</span>
+          <span class="badge" id="concreteBadge" style="font-size:8px;padding:1px 5px;background:var(--green-bg);color:var(--green)">Auto</span>
+        </label>
+        <input type="number" id="concBags" value="0" min="0" oninput="recalcDebounced()">
+        <div style="font-size:9px;color:var(--text3);margin-top:2px" id="concreteNote"></div>
       </div>
 <div class="f">
         <label>Discount ($)</label>
         <input type="number" id="discount" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
       </div>
-<div class="f e3-two">
+<div class="f e3-dep">
         <label style="display:flex;align-items:center;justify-content:space-between">
           <span>Deposit</span>
           <span style="font-size:9px;font-weight:600;color:var(--text3)">% or $ override</span>
@@ -2050,6 +2059,17 @@ function applyTheme(raw) {
         </div>
         <div style="font-size:10px;color:var(--orange);margin-top:3px;font-weight:600" id="depositPreview"></div>
       </div>
+      <div class="f e3-morecost"><label>Other costs</label><button type="button" id="e3_rarebtn" aria-expanded="false" aria-controls="e3_rare" aria-label="Show add-on costs and carting fee" title="Add-on costs and carting fee" onclick="e3Rare()">&hellip;</button></div>
+    </div>
+    <div class="e3-row" id="e3_rare" hidden>
+<div class="f">
+            <label>Add-on costs ($)</label>
+            <input type="number" id="addOns" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+          </div>
+<div class="f">
+            <label>Carting fee ($)</label>
+            <input type="number" id="cartFee" value="0.00" min="0" step="0.01" oninput="recalcDebounced()" onblur="fmtCurrency(this)" onfocus="stripCurrency(this)">
+          </div>
     </div>
 <div id="supplierStrip" style="
       display:flex;gap:0;margin-top:16px;
@@ -2123,7 +2143,7 @@ function applyTheme(raw) {
         <label>IF LOST — REASON</label>
         <input id="lostReason" placeholder="Optional">
       </div>
-      <div class="f e3-all"><label for="internalNotes">🔒 Internal notes <span class="e3-hint">never on documents</span></label><textarea id="internalNotes" rows="4" placeholder="Internal use only — pricing rationale, customer context, special considerations..." style="border-color:var(--notice-line-soft)"></textarea></div>
+      
     </div>
   </section>
 </div><!-- est-main -->
@@ -24845,6 +24865,8 @@ function e3More(btn){
   btn.textContent = open ? 'Fewer actions' : 'More actions';
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
+var e3RareOpen = false;
+function e3Rare(){ e3RareOpen = !e3RareOpen; e3Refresh(); }
 function e3Refresh(){
   var $ = function(i){ return document.getElementById(i); };
   if (!$('e3_name')) return;
@@ -24852,6 +24874,10 @@ function e3Refresh(){
   $('e3_name').textContent = v('custName') || 'New estimate';
   $('e3_addr').textContent = [v('jobAddr'), v('jobAddr2'), v('jobCity')].filter(Boolean).join(', ');
 
+  // add-on / carting stay hidden unless asked for, or unless either one holds an amount
+  var used = !!(parseFloat(v('addOns')) || parseFloat(v('cartFee')));
+  $('e3_rare').hidden = !(used || e3RareOpen);
+  $('e3_rarebtn').setAttribute('aria-expanded', $('e3_rare').hidden ? 'false' : 'true');
   var money = function(n){ return '$' + Math.round(n).toLocaleString(); };
   var demo = (parseFloat(v('demoLF')) || 0) * (parseFloat(v('demoRate')) || 3);
   $('e3_demo').textContent = money(demo);
